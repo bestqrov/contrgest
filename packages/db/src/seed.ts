@@ -38,6 +38,13 @@ async function main() {
     });
   }
 
+  if (process.env.SEED_DEMO_DATA !== 'false') await seedDemoData(admin.id);
+  await seedBlacklist(admin.id);
+
+  console.log('✅ Seed complete');
+}
+
+async function seedDemoData(adminId: string) {
   // ── Vendeurs ───────────────────────────────────────────────────────────────
   const vendeurs = [
     { num: 'EMP-0002', first: 'Youssef', last: 'Amrani', phone: '+212600000002', zone: 'Casablanca-Nord' },
@@ -60,7 +67,7 @@ async function main() {
         status: EmployeeStatus.ACTIVE,
         hireDate: new Date('2024-03-01'),
         zone: v.zone,
-        managerId: admin.id,
+        managerId: adminId,
       },
     });
   }
@@ -79,7 +86,7 @@ async function main() {
       status: EmployeeStatus.ACTIVE,
       hireDate: new Date('2024-04-01'),
       zone: 'Casablanca',
-      managerId: admin.id,
+      managerId: adminId,
     },
   });
 
@@ -130,11 +137,15 @@ async function main() {
         radiusMeters: loc.radius,
         isActive: true,
         employeeIds: [],
-        createdBy: admin.id,
+        createdBy: adminId,
       },
     });
   }
 
+  console.log(`   • ${vendeurs.length + 1} demo employees, ${locations.length} demo locations`);
+}
+
+async function seedBlacklist(adminId: string) {
   // ── Content Blacklist ──────────────────────────────────────────────────────
   const blacklist = [
     // Competitors
@@ -161,13 +172,10 @@ async function main() {
     await prisma.contentBlacklist.upsert({
       where: { term: item.term },
       update: {},
-      create: { term: item.term, category: item.category, addedBy: admin.id },
+      create: { term: item.term, category: item.category, addedBy: adminId },
     });
   }
 
-  console.log('✅ Seed complete');
-  console.log(`   • ${vendeurs.length + 2} employees`);
-  console.log(`   • ${locations.length} known locations`);
   console.log(`   • ${blacklist.length} blacklist terms`);
 }
 

@@ -6,7 +6,9 @@ dist
 **/.next
 .git
 **/.env
-**/.env.local
+**/.env.*
+**/.turbo
+**/*.tsbuildinfo
 coverage
 **/coverage
 *.log

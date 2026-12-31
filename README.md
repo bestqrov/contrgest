@@ -124,12 +124,14 @@ pnpm db:studio     # Prisma Studio
 ## 🐳 Docker Deployment
 
 ```bash
-# بناء الصور
-docker-compose build
+# بناء كل الخدمات وتشغيلها على جهازك (بدون pnpm dev)
+docker compose up -d --build
 
-# تشغيل الإنتاج
-docker-compose -f docker-compose.coolify.yml up -d
+# إنشاء حساب المدير أول مرة (كلمة السر: ADMIN_PASSWORD في .env)
+docker compose run --rm db-migrate pnpm --filter @field-ops/db seed
 ```
+
+للنشر على خادم، اقرأ [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 📚 التوثيق
 

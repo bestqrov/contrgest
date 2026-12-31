@@ -37,6 +37,14 @@ services:
   storage:
     image: versity/versitygw:v1.12.0
     container_name: fieldops-storage
+    # Browsers open files here: MINIO_PUBLIC_URL must be https://STORAGE_DOMAIN
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.storage.rule=Host(`${STORAGE_DOMAIN}`)
+      - traefik.http.routers.storage.entrypoints=https
+      - traefik.http.routers.storage.tls=true
+      - traefik.http.routers.storage.tls.certresolver=letsencrypt
+      - traefik.http.services.storage.loadbalancer.server.port=9000
     restart: unless-stopped
     logging: *default-logging
     networks:
@@ -73,13 +81,18 @@ services:
     container_name: fieldops-db-migrate
     environment:
       DATABASE_URL: ${DATABASE_URL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
     restart: 'no'
 
   # ── API (Central Gateway + Socket.io) ───────────────────────
   api:
     build:
       context: .
-      dockerfile: services/api/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: api
     container_name: fieldops-api
     <<: *service-defaults
     labels:
@@ -92,6 +105,8 @@ services:
     environment:
       <<: *common-env
       PORT: 4000
+      # The only site allowed to call the API from a browser
+      NEXTAUTH_URL: ${NEXTAUTH_URL}
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
@@ -113,7 +128,9 @@ services:
   whatsapp-logger:
     build:
       context: .
-      dockerfile: services/whatsapp-logger/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: whatsapp-logger
     container_name: fieldops-whatsapp-logger
     <<: *service-defaults
     labels:
@@ -143,18 +160,21 @@ services:
   content-guard:
     build:
       context: .
-      dockerfile: services/content-guard/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: content-guard
     container_name: fieldops-content-guard
     <<: *service-defaults
     environment:
       <<: *common-env
       PORT: 4002
       MAX_CONTENT_FILE_SIZE_MB: ${MAX_CONTENT_FILE_SIZE_MB:-500}
+      ALLOWED_CONTENT_MIME_TYPES: ${ALLOWED_CONTENT_MIME_TYPES:-video/mp4,video/quicktime,image/jpeg,image/png,image/webp}
       CONTENT_TOKEN_SECRET: ${CONTENT_TOKEN_SECRET}
       ALERT_ENGINE_INTERNAL_URL: http://alert-engine:4006
       EVIDENCE_VAULT_INTERNAL_URL: http://evidence-vault:4003
     ports:
-      - '4002:4002'
+      - '127.0.0.1:4002:4002'
     depends_on:
       - api
 
@@ -162,7 +182,9 @@ services:
   evidence-vault:
     build:
       context: .
-      dockerfile: services/evidence-vault/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: evidence-vault
     container_name: fieldops-evidence-vault
     <<: *service-defaults
     environment:
@@ -170,7 +192,7 @@ services:
       PORT: 4003
       EVIDENCE_RETENTION_DAYS: ${EVIDENCE_RETENTION_DAYS:-365}
     ports:
-      - '4003:4003'
+      - '127.0.0.1:4003:4003'
     depends_on:
       storage:
         condition: service_healthy
@@ -179,7 +201,9 @@ services:
   gps-engine:
     build:
       context: .
-      dockerfile: services/gps-engine/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: gps-engine
     container_name: fieldops-gps-engine
     <<: *service-defaults
     environment:
@@ -193,7 +217,7 @@ services:
       ALERT_ENGINE_INTERNAL_URL: http://alert-engine:4006
       API_INTERNAL_URL: http://api:4000
     ports:
-      - '4004:4004'
+      - '127.0.0.1:4004:4004'
     depends_on:
       - api
 
@@ -201,7 +225,9 @@ services:
   mdm-service:
     build:
       context: .
-      dockerfile: services/mdm-service/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: mdm-service
     container_name: fieldops-mdm-service
     <<: *service-defaults
     environment:
@@ -222,7 +248,9 @@ services:
   alert-engine:
     build:
       context: .
-      dockerfile: services/alert-engine/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: alert-engine
     container_name: fieldops-alert-engine
     <<: *service-defaults
     environment:
@@ -238,9 +266,11 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
       API_INTERNAL_URL: http://api:4000
     ports:
-      - '4006:4006'
+      - '127.0.0.1:4006:4006'
     depends_on:
       - api
 
@@ -248,7 +278,9 @@ services:
   creator-module:
     build:
       context: .
-      dockerfile: services/creator-module/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: creator-module
     container_name: fieldops-creator-module
     <<: *service-defaults
     environment:
@@ -259,7 +291,7 @@ services:
       ALERT_ENGINE_INTERNAL_URL: http://alert-engine:4006
       EVIDENCE_VAULT_INTERNAL_URL: http://evidence-vault:4003
     ports:
-      - '4007:4007'
+      - '127.0.0.1:4007:4007'
     depends_on:
       - api
 
@@ -268,6 +300,8 @@ services:
     build:
       context: .
       dockerfile: apps/dashboard/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     container_name: fieldops-dashboard
     <<: *service-defaults
     labels:

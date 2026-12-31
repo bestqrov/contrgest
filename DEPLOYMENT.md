@@ -34,26 +34,36 @@ nano .env
 - REDIS_URL
 - MINIO_* (معرفات التخزين)
 - JWT_SECRET و NEXTAUTH_SECRET
-- النطاقات (DASHBOARD_DOMAIN, API_DOMAIN)
+- النطاقات (DASHBOARD_DOMAIN, API_DOMAIN, STORAGE_DOMAIN, WEBHOOK_DOMAIN)
+- NEXTAUTH_URL و NEXT_PUBLIC_API_URL و MINIO_PUBLIC_URL: نفس النطاقات مع https://
+- ADMIN_PASSWORD (كلمة سر المدير، 8 أحرف على الأقل)
 ```
 
 #### 4️⃣ بناء الصور
 
 ```bash
-docker-compose -f docker-compose.coolify.yml build
+docker compose -f docker-compose.coolify.yml build
 ```
 
 #### 5️⃣ التشغيل
 
 ```bash
-docker-compose -f docker-compose.coolify.yml up -d
+docker compose -f docker-compose.coolify.yml up -d
 ```
+
+أول مرة فقط، أنشئ حساب المدير (الهاتف `+212600000001`):
+
+```bash
+docker compose -f docker-compose.coolify.yml run --rm db-migrate pnpm --filter @field-ops/db seed
+```
+
+إذا تغيّر `NEXT_PUBLIC_API_URL`، أعد بناء لوحة التحكم لأن العنوان يُكتب داخلها وقت البناء.
 
 #### 6️⃣ التحقق
 
 ```bash
 # عرض السجلات
-docker-compose logs -f
+docker compose -f docker-compose.coolify.yml logs -f
 
 # فحص الخدمات
 curl http://localhost:4000/health
@@ -120,18 +130,18 @@ ufw allow 5432  # PostgreSQL (إذا كان متاح خارجياً - غير م�
 ### السجلات
 ```bash
 # عرض جميع السجلات
-docker-compose logs -f
+docker compose -f docker-compose.coolify.yml logs -f
 
 # سجلات خدمة محددة
-docker-compose logs -f api
-docker-compose logs -f dashboard
+docker compose -f docker-compose.coolify.yml logs -f api
+docker compose -f docker-compose.coolify.yml logs -f dashboard
 ```
 
 ### التحديث
 ```bash
 git pull origin main
-docker-compose -f docker-compose.coolify.yml build
-docker-compose -f docker-compose.coolify.yml up -d
+docker compose -f docker-compose.coolify.yml build
+docker compose -f docker-compose.coolify.yml up -d
 ```
 
 ### النسخ الاحتياطي
@@ -149,7 +159,7 @@ docker run --rm --volumes-from fieldops-storage -v "$PWD:/backup" alpine sh -c "
 
 ### الخدمة لا تبدأ
 ```bash
-docker-compose logs api
+docker compose -f docker-compose.coolify.yml logs api
 docker ps
 ```
 
