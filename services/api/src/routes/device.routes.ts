@@ -32,7 +32,20 @@ deviceRouter.get('/', async (req: Request, res: Response, next: NextFunction) =>
     const { skip, take, page, limit } = parsePagination(req.query);
     const status = req.query.status as DeviceStatus | undefined;
 
-    const where = { ...(status ? { status } : {}) };
+    const search = getParam(req.query.search as string | string[] | undefined);
+
+    const where = {
+      ...(status ? { status } : {}),
+      ...(search ? {
+        OR: [
+          { imei: { contains: search, mode: 'insensitive' as const } },
+          { serialNumber: { contains: search, mode: 'insensitive' as const } },
+          { model: { contains: search, mode: 'insensitive' as const } },
+          { employee: { firstName: { contains: search, mode: 'insensitive' as const } } },
+          { employee: { lastName: { contains: search, mode: 'insensitive' as const } } },
+        ],
+      } : {}),
+    };
 
     const [devices, total] = await Promise.all([
       prisma.device.findMany({

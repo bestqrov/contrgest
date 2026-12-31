@@ -17,16 +17,29 @@ const createContractSchema = z.object({
   type: z.nativeEnum(ContractType),
   startDate: z.string().datetime(),
   endDate: z.string().datetime().optional(),
-  salary: z.number().positive(),
+  salary: z.number().positive().max(99_999_999),
   currency: z.string().default('MAD'),
   terms: z.string().optional(),
   fileUrl: z.string().url().optional(),
+}).refine((c) => !c.endDate || new Date(c.endDate) > new Date(c.startDate), {
+  message: 'End date must be after the start date',
+  path: ['endDate'],
 });
 
 contractRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { skip, take, page, limit } = parsePagination(req.query);
-    const where = req.query.employeeId ? { employeeId: req.query.employeeId as string } : {};
+    const search = getParam(req.query.search as string | string[] | undefined);
+    const where = {
+      ...(req.query.employeeId ? { employeeId: req.query.employeeId as string } : {}),
+      ...(search ? {
+        OR: [
+          { contractNumber: { contains: search, mode: 'insensitive' as const } },
+          { employee: { firstName: { contains: search, mode: 'insensitive' as const } } },
+          { employee: { lastName: { contains: search, mode: 'insensitive' as const } } },
+        ],
+      } : {}),
+    };
 
     const [contracts, total] = await Promise.all([
       prisma.contract.findMany({
@@ -69,6 +82,10 @@ contractRouter.post('/', async (req: Request, res: Response, next: NextFunction)
 contractRouter.patch('/:id/sign', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const contractId = getParam(req.params.id as string | string[] | undefined);
+    const contract = await prisma.contract.findUnique({ where: { id: contractId } });
+    if (!contract) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Contract not found');
+    if (contract.isSigned) throw new AppError(409, ERROR_CODES.CONFLICT, 'Contract is already signed');
+
     const updated = await prisma.contract.update({
       where: { id: contractId },
       data: { isSigned: true, signedAt: new Date() },

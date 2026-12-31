@@ -11,14 +11,14 @@ import { clsx } from 'clsx';
 const navItems: Array<{ href: string; label: string; icon: React.ElementType; soon?: boolean }> = [
   { href: '/dashboard', label: 'Vue d\'ensemble', icon: LayoutDashboard },
   { href: '/dashboard/employees', label: 'Employés', icon: Users },
-  { href: '/dashboard/devices', label: 'Appareils', icon: Smartphone, soon: true },
-  { href: '/dashboard/sales', label: 'Ventes', icon: ShoppingCart, soon: true },
+  { href: '/dashboard/devices', label: 'Appareils', icon: Smartphone },
+  { href: '/dashboard/sales', label: 'Ventes', icon: ShoppingCart },
   { href: '/dashboard/gps', label: 'GPS Temps réel', icon: MapPin },
   { href: '/dashboard/alerts', label: 'Alertes', icon: Bell },
   { href: '/dashboard/messages', label: 'Messages', icon: MessageSquare, soon: true },
   { href: '/dashboard/content', label: 'Contenu', icon: Video, soon: true },
   { href: '/dashboard/creators', label: 'Créateurs', icon: UserCheck, soon: true },
-  { href: '/dashboard/contracts', label: 'Contrats', icon: FileText, soon: true },
+  { href: '/dashboard/contracts', label: 'Contrats', icon: FileText },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
