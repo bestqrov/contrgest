@@ -7,13 +7,18 @@ import { ViewDialog } from '@/components/form-dialog';
 import { MediaPreview } from '@/components/media-preview';
 import { Badge, DataTable, FilterSelect, Messages, PageHeader, Pagination, SearchInput, rowButtonClass, usePagedList } from '@/components/list';
 
+const CHANNELS: Record<string, string> = {
+  WHATSAPP: 'WhatsApp', MESSENGER: 'Messenger', INSTAGRAM: 'Instagram',
+  TELEGRAM: 'Telegram', SIGNAL: 'Signal', SMS: 'SMS', OTHER: 'Autre',
+};
+
 const TYPES: Record<string, string> = {
   TEXT: 'Texte', IMAGE: 'Image', VIDEO: 'Vidéo', AUDIO: 'Audio', DOCUMENT: 'Document',
   LOCATION: 'Position', STICKER: 'Sticker', REACTION: 'Réaction', STORY: 'Statut',
 };
 
 const contactName = (m: Message) =>
-  m.isGroupMessage ? m.groupName ?? 'Groupe' : m.contactName ?? `+${m.contactPhone}`;
+  m.isGroupMessage ? m.groupName ?? 'Groupe' : m.contactName ?? (m.contactPhone ? `+${m.contactPhone}` : 'Inconnu');
 
 function Flags({ message: m }: { message: Message }) {
   return (
@@ -31,18 +36,19 @@ export default function MessagesPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <PageHeader title="Messages" subtitle={`WhatsApp professionnel · ${list.total} résultat(s)`} />
+      <PageHeader title="Messages" subtitle={`Tous les canaux surveillés · ${list.total} résultat(s)`} />
 
       <div className="flex flex-wrap gap-3">
         <SearchInput value={list.search} onChange={list.setSearch} placeholder="Texte, contact ou employé" />
         <FilterSelect label="Signalement" allLabel="Tous" value={list.filters.isFlagged ?? ''} options={{ true: 'Signalés', false: 'Non signalés' }} onChange={(v) => list.setFilter('isFlagged', v)} />
         <FilterSelect label="Suppression" allLabel="Supprimés ou non" value={list.filters.isDeleted ?? ''} options={{ true: 'Supprimés' }} onChange={(v) => list.setFilter('isDeleted', v)} />
+        <FilterSelect label="Canal" allLabel="Tous les canaux" value={list.filters.channel ?? ''} options={CHANNELS} onChange={(v) => list.setFilter('channel', v)} />
       </div>
 
       <Messages notice="" error={list.error} />
 
       <DataTable
-        columns={['Date', 'Employé', 'Contact', 'Message', 'État']}
+        columns={['Date', 'Employé', 'Canal', 'Contact', 'Message', 'État']}
         loading={list.loading}
         emptyMessage={!list.loading && !list.error && list.items.length === 0 && 'Aucun message trouvé'}
       >
@@ -50,6 +56,7 @@ export default function MessagesPage() {
           <tr key={m.id}>
             <td className="whitespace-nowrap">{new Date(m.timestamp).toLocaleString('fr-MA', { dateStyle: 'short', timeStyle: 'short' })}</td>
             <td>{m.employee.firstName} {m.employee.lastName}</td>
+            <td><Badge className="bg-slate-700/60 text-slate-200">{CHANNELS[m.channel] ?? m.channel}</Badge></td>
             <td>{contactName(m)}</td>
             <td className="max-w-xs">
               <div className="flex items-center gap-2">
@@ -82,7 +89,7 @@ export default function MessagesPage() {
             {selected.hasMedia && <MediaPreview path={`/messages/${selected.id}/media`} />}
             {!selected.content && !selected.hasMedia && <p className="text-sm text-slate-400">[{TYPES[selected.type] ?? selected.type}] Fichier non archivé.</p>}
             {selected.isFlagged && <p className="text-sm text-amber-300">Motif du signalement : {selected.flagReason ?? 'non précisé'}</p>}
-            {selected.deletedAt && <p className="text-sm text-red-300">Supprimé sur WhatsApp le {new Date(selected.deletedAt).toLocaleString('fr-MA')}</p>}
+            {selected.deletedAt && <p className="text-sm text-red-300">Supprimé le {new Date(selected.deletedAt).toLocaleString('fr-MA')}</p>}
           </div>
         </ViewDialog>
       )}

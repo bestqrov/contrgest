@@ -15,6 +15,7 @@ messageRouter.get('/', async (req: Request, res: Response, next: NextFunction) =
     const where = {
       ...(req.query.isFlagged !== undefined ? { isFlagged: req.query.isFlagged === 'true' } : {}),
       ...(req.query.isDeleted === 'true' ? { deletedAt: { not: null } } : {}),
+      ...(typeof req.query.channel === 'string' && req.query.channel ? { channel: req.query.channel as never } : {}),
       ...(search ? {
         OR: [
           { content: { contains: search, mode: 'insensitive' as const } },
@@ -34,6 +35,7 @@ messageRouter.get('/', async (req: Request, res: Response, next: NextFunction) =
         orderBy: { timestamp: 'desc' },
         select: {
           id: true, contactPhone: true, contactName: true, direction: true, type: true, content: true,
+          channel: true, appPackage: true,
           mediaLocalPath: true, timestamp: true, isGroupMessage: true, groupName: true,
           isFlagged: true, flagReason: true, deletedAt: true,
           employee: { select: { id: true, firstName: true, lastName: true } },

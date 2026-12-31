@@ -49,6 +49,16 @@ enum MessageType {
   STORY
 }
 
+enum MessageChannel {
+  WHATSAPP
+  MESSENGER
+  INSTAGRAM
+  TELEGRAM
+  SIGNAL
+  SMS
+  OTHER
+}
+
 enum ContentStatus {
   PENDING
   AUTO_APPROVED
@@ -86,6 +96,7 @@ enum AlertType {
   SIM2_SUSPICIOUS_CONTACT
   PERSONAL_WA_VIOLATION
   MARKETING_DATA_MISUSE
+  MESSAGE_VIOLATION
 }
 
 enum AlertStatus {
@@ -260,8 +271,11 @@ model Message {
   employeeId        String
   employee          Employee         @relation(fields: [employeeId], references: [id])
   deviceId          String?
-  contactPhone      String
+  contactPhone      String?
   contactName       String?
+  channel           MessageChannel   @default(WHATSAPP)
+  appPackage        String?
+  sourceKey         String?          @unique
   direction         MessageDirection
   type              MessageType
   content           String?
@@ -289,6 +303,7 @@ model Message {
   @@index([timestamp])
   @@index([isFlagged])
   @@index([contactPhone])
+  @@index([channel])
   @@index([groupId])
   @@index([deletedAt])
 }

@@ -208,8 +208,10 @@ export async function signContract(id: string): Promise<void> {
 
 export interface Message {
   id: string;
-  contactPhone: string;
+  contactPhone: string | null;
   contactName: string | null;
+  channel: 'WHATSAPP' | 'MESSENGER' | 'INSTAGRAM' | 'TELEGRAM' | 'SIGNAL' | 'SMS' | 'OTHER';
+  appPackage: string | null;
   direction: 'INBOUND' | 'OUTBOUND';
   type: string;
   content: string | null;

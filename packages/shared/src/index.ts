@@ -9,4 +9,5 @@ export * from './utils/logger';
 export * from './utils/pagination';
 export * from './utils/phone';
 export * from './utils/minio';
+export * from './utils/violations';
 export * from './utils/redis-pubsub';
