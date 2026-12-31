@@ -9,11 +9,23 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createHash } from 'crypto';
 
 let _client: S3Client | null = null;
+let _publicClient: S3Client | null = null;
 
 function getClient(): S3Client {
-  if (_client) return _client;
-  _client = new S3Client({
-    endpoint: process.env.MINIO_ENDPOINT ?? 'http://minio:9000',
+  _client ??= createClient(process.env.MINIO_ENDPOINT ?? 'http://minio:9000');
+  return _client;
+}
+
+// Signed links are opened by a browser, and the signature covers the host name,
+// so they must be made with the address the browser can reach
+function getPublicClient(): S3Client {
+  _publicClient ??= createClient(process.env.MINIO_PUBLIC_URL || process.env.MINIO_ENDPOINT || 'http://minio:9000');
+  return _publicClient;
+}
+
+function createClient(endpoint: string): S3Client {
+  return new S3Client({
+    endpoint,
     region: 'us-east-1',
     credentials: {
       accessKeyId: process.env.MINIO_ACCESS_KEY!,
@@ -21,7 +33,6 @@ function getClient(): S3Client {
     },
     forcePathStyle: true,
   });
-  return _client;
 }
 
 export const EVIDENCE_BUCKET =
@@ -90,7 +101,7 @@ export async function getPresignedUrl(
   expiresInSeconds = 3600,
 ): Promise<string> {
   const command = new GetObjectCommand({ Bucket: bucket, Key: key });
-  return getSignedUrl(getClient(), command, { expiresIn: expiresInSeconds });
+  return getSignedUrl(getPublicClient(), command, { expiresIn: expiresInSeconds });
 }
 
 /**

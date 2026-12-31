@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '@field-ops/db';
-import { parsePagination, buildMeta, createLogger } from '@field-ops/shared';
+import { parsePagination, buildMeta, createLogger, ERROR_CODES } from '@field-ops/shared';
 import { commissionCalculator } from '../services/commission-calculator.service';
 
 const logger = createLogger('creator-module:commissions');
@@ -37,13 +37,24 @@ commissionRouter.post('/calculate', async (_req: Request, res: Response) => {
 });
 
 commissionRouter.patch('/:id/pay', async (req: Request, res: Response) => {
-  const { paymentRef } = z.object({ paymentRef: z.string().optional() }).parse(req.body);
-  const commissionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const parsed = z.object({ paymentRef: z.string().optional() }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: ERROR_CODES.VALIDATION_ERROR });
+    return;
+  }
 
-  const updated = await prisma.commission.update({
-    where: { id: commissionId },
-    data: { isPaid: true, paidAt: new Date(), paymentRef },
+  const id = String(req.params.id);
+  // One conditional update, so two clicks can never record two payments
+  const { count } = await prisma.commission.updateMany({
+    where: { id, isPaid: false },
+    data: { isPaid: true, paidAt: new Date(), paymentRef: parsed.data.paymentRef },
   });
 
-  res.json({ success: true, data: updated });
+  if (count === 0) {
+    const exists = await prisma.commission.count({ where: { id } });
+    res.status(exists ? 409 : 404).json({ error: exists ? ERROR_CODES.CONFLICT : ERROR_CODES.NOT_FOUND });
+    return;
+  }
+
+  res.json({ success: true, data: { id } });
 });

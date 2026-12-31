@@ -105,6 +105,8 @@ services:
       BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
       API_RATE_LIMIT_WINDOW_MS: ${API_RATE_LIMIT_WINDOW_MS:-900000}
       API_RATE_LIMIT_MAX: ${API_RATE_LIMIT_MAX:-100}
+      CONTENT_GUARD_INTERNAL_URL: http://content-guard:4002
+      CREATOR_MODULE_INTERNAL_URL: http://creator-module:4007
     ports:
       - '4000:4000'
     depends_on:

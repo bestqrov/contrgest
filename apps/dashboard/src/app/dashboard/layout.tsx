@@ -8,16 +8,16 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
-const navItems: Array<{ href: string; label: string; icon: React.ElementType; soon?: boolean }> = [
+const navItems: Array<{ href: string; label: string; icon: React.ElementType }> = [
   { href: '/dashboard', label: 'Vue d\'ensemble', icon: LayoutDashboard },
   { href: '/dashboard/employees', label: 'Employés', icon: Users },
   { href: '/dashboard/devices', label: 'Appareils', icon: Smartphone },
   { href: '/dashboard/sales', label: 'Ventes', icon: ShoppingCart },
   { href: '/dashboard/gps', label: 'GPS Temps réel', icon: MapPin },
   { href: '/dashboard/alerts', label: 'Alertes', icon: Bell },
-  { href: '/dashboard/messages', label: 'Messages', icon: MessageSquare, soon: true },
-  { href: '/dashboard/content', label: 'Contenu', icon: Video, soon: true },
-  { href: '/dashboard/creators', label: 'Créateurs', icon: UserCheck, soon: true },
+  { href: '/dashboard/messages', label: 'Messages', icon: MessageSquare },
+  { href: '/dashboard/content', label: 'Contenu', icon: Video },
+  { href: '/dashboard/creators', label: 'Créateurs', icon: UserCheck },
   { href: '/dashboard/contracts', label: 'Contrats', icon: FileText },
 ];
 
@@ -34,16 +34,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {navItems.map(({ href, label, icon: Icon, soon }) => {
-            if (soon) {
-              return (
-                <span key={href} className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-500 cursor-default">
-                  <Icon className="w-4 h-4 flex-shrink-0" />
-                  {label}
-                  <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-400">Bientôt</span>
-                </span>
-              );
-            }
+          {navItems.map(({ href, label, icon: Icon }) => {
             const isActive = href === '/dashboard' ? pathname === href : pathname.startsWith(href);
             return (
               <Link

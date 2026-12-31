@@ -1,8 +1,8 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
-import { z } from 'zod';
+import { z, ZodError } from 'zod';
 import { prisma, ContentStatus } from '@field-ops/db';
-import { sha256Hex, createLogger, isInternalRequest } from '@field-ops/shared';
+import { sha256Hex, createLogger, isInternalRequest, ERROR_CODES } from '@field-ops/shared';
 import axios from 'axios';
 
 const logger = createLogger('content-guard:submission');
@@ -20,6 +20,8 @@ submissionRouter.use((req: Request, res: Response, next) => {
 const MAX_MB = parseInt(process.env.MAX_CONTENT_FILE_SIZE_MB ?? '500', 10);
 const ALLOWED_MIMES = (process.env.ALLOWED_CONTENT_MIME_TYPES ?? 'video/mp4,image/jpeg,image/png,image/webp').split(',').map((s) => s.trim());
 
+class UnsupportedTypeError extends Error {}
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_MB * 1024 * 1024 },
@@ -27,7 +29,7 @@ const upload = multer({
     if (ALLOWED_MIMES.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error(`MIME type ${file.mimetype} not allowed`));
+      cb(new UnsupportedTypeError(`MIME type ${file.mimetype} not allowed`));
     }
   },
 });
@@ -43,7 +45,22 @@ const submitSchema = z.object({
 
 const contentStatusQuerySchema = z.nativeEnum(ContentStatus);
 
-submissionRouter.post('/', upload.single('content'), async (req: Request, res: Response) => {
+// Turns the reasons multer refuses a file into answers the sender can act on
+function receiveFile(req: Request, res: Response, next: NextFunction): void {
+  upload.single('content')(req, res, (err: unknown) => {
+    if (!err) return next();
+    if (err instanceof UnsupportedTypeError) {
+      res.status(400).json({ success: false, error: ERROR_CODES.INVALID_MIME_TYPE, message: err.message });
+    } else if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      res.status(413).json({ success: false, error: ERROR_CODES.FILE_TOO_LARGE, message: `Maximum ${MAX_MB} MB` });
+    } else {
+      logger.error('Upload refused', { error: err instanceof Error ? err.message : String(err) });
+      res.status(400).json({ success: false, error: ERROR_CODES.INVALID_PAYLOAD, message: 'Invalid upload' });
+    }
+  });
+}
+
+submissionRouter.post('/', receiveFile, async (req: Request, res: Response) => {
   try {
     if (!req.file) {
       res.status(400).json({ success: false, error: 'No content file provided' });
@@ -126,6 +143,10 @@ submissionRouter.post('/', upload.single('content'), async (req: Request, res: R
     logger.info('Content submitted', { id: submission.id, creator: body.creatorId, platform: body.platform });
     res.status(201).json({ success: true, data: { id: submission.id, status: 'PENDING', hash: fileHash } });
   } catch (err) {
+    if (err instanceof ZodError) {
+      res.status(400).json({ success: false, error: ERROR_CODES.VALIDATION_ERROR, details: err.flatten().fieldErrors });
+      return;
+    }
     logger.error('Submission failed', { error: err instanceof Error ? err.message : String(err) });
     res.status(500).json({ success: false, error: 'Submission failed' });
   }

@@ -20,6 +20,9 @@ import { simActivityRouter } from './routes/sim-activity.routes';
 import { appActivityRouter } from './routes/app-activity.routes';
 import { knownLocationRouter } from './routes/known-location.routes';
 import { marketingMessageRouter } from './routes/marketing-message.routes';
+import { messageRouter } from './routes/message.routes';
+import { contentRouter } from './routes/content.routes';
+import { creatorRouter } from './routes/creator.routes';
 import { rateLimiter } from './middleware/rate-limit.middleware';
 import { initSocketIO } from './socket';
 
@@ -57,6 +60,9 @@ app.use('/api/v1/sim-activity', simActivityRouter);
 app.use('/api/v1/app-activity', appActivityRouter);
 app.use('/api/v1/known-locations', knownLocationRouter);
 app.use('/api/v1/marketing-messages', marketingMessageRouter);
+app.use('/api/v1/messages', messageRouter);
+app.use('/api/v1/content', contentRouter);
+app.use('/api/v1/creators', creatorRouter);
 
 app.use(errorHandler);
 

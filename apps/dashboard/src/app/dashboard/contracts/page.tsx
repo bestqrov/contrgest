@@ -5,7 +5,7 @@ import { PenLine, Plus } from 'lucide-react';
 import { createContract, fetchContracts, signContract, type Contract } from '@/lib/api';
 import { formatDate, formatMoney, todayInput } from '@/lib/format';
 import { Field, FormDialog, inputClass } from '@/components/form-dialog';
-import { EmployeeSelect } from '@/components/employee-select';
+import { EmployeeSelect } from '@/components/person-select';
 import {
   Badge, DataTable, Messages, PageHeader, Pagination, PrimaryButton, SearchInput,
   rowButtonClass, usePagedList,

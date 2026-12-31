@@ -94,7 +94,21 @@ export async function fetchAllEmployees(): Promise<EmployeeRef[]> {
     all.push(...result.items);
     pages = result.totalPages;
   }
-  return all.sort((a, b) => a.firstName.localeCompare(b.firstName));
+  return byFirstName(all);
+}
+
+export async function fetchAllCreators(): Promise<EmployeeRef[]> {
+  const all: EmployeeRef[] = [];
+  for (let page = 1, pages = 1; page <= pages; page++) {
+    const result = await fetchCreators({ status: 'ACTIVE', limit: '100', page: String(page) });
+    all.push(...result.items);
+    pages = result.totalPages;
+  }
+  return byFirstName(all);
+}
+
+function byFirstName(people: EmployeeRef[]): EmployeeRef[] {
+  return people.sort((a, b) => a.firstName.localeCompare(b.firstName));
 }
 
 export type EmployeeInput = Partial<
@@ -192,6 +206,106 @@ export async function signContract(id: string): Promise<void> {
   await apiClient.patch(`/contracts/${id}/sign`);
 }
 
+export interface Message {
+  id: string;
+  contactPhone: string;
+  contactName: string | null;
+  direction: 'INBOUND' | 'OUTBOUND';
+  type: string;
+  content: string | null;
+  hasMedia: boolean;
+  timestamp: string;
+  isGroupMessage: boolean;
+  groupName: string | null;
+  isFlagged: boolean;
+  flagReason: string | null;
+  deletedAt: string | null;
+  employee: EmployeeRef;
+}
+
+export const fetchMessages = pagedFetcher<Message>('/messages');
+
+export interface Submission {
+  id: string;
+  submissionNumber: string;
+  platform: string;
+  contentType: string;
+  title: string | null;
+  description: string | null;
+  status: string;
+  reviewNotes: string | null;
+  createdAt: string;
+  inCommission: boolean;
+  creator: EmployeeRef;
+}
+
+export const fetchSubmissions = pagedFetcher<Submission>('/content');
+
+export async function uploadSubmission(form: FormData): Promise<void> {
+  // Large videos take minutes; the server decides when to give up
+  await apiClient.post('/content', form, { timeout: 0 });
+}
+
+export async function reviewSubmission(id: string, input: { status: string; reviewNotes?: string }): Promise<void> {
+  await apiClient.patch(`/content/${id}/review`, input);
+}
+
+/** Temporary link to a stored file: `/content/:id/file` or `/messages/:id/media`. */
+export async function fetchFileUrl(path: string): Promise<string> {
+  const { data } = await apiClient.get(path);
+  return data.data.url;
+}
+
+export interface Creator {
+  id: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string | null;
+  tiktokHandle: string | null;
+  instagramHandle: string | null;
+  youtubeHandle: string | null;
+  commissionRate: string;
+  status: string;
+  totalEarnings: string;
+  _count: { submissions: number };
+}
+
+export type CreatorInput = {
+  firstName: string; lastName: string; phone: string; email?: string | null; commissionRate: number; status?: string;
+  tiktokHandle?: string; instagramHandle?: string; youtubeHandle?: string;
+};
+
+export const fetchCreators = pagedFetcher<Creator>('/creators');
+
+export async function createCreator(input: CreatorInput): Promise<void> {
+  await apiClient.post('/creators', input);
+}
+
+export async function updateCreator(id: string, input: CreatorInput): Promise<void> {
+  await apiClient.patch(`/creators/${id}`, input);
+}
+
+export interface Commission {
+  id: string;
+  period: string;
+  baseAmount: string;
+  bonusAmount: string;
+  totalAmount: string;
+  currency: string;
+  isPaid: boolean;
+  paidAt: string | null;
+  paymentRef: string | null;
+  creator: EmployeeRef;
+  _count: { lines: number };
+}
+
+export const fetchCommissions = pagedFetcher<Commission>('/creators/commissions');
+
+export async function payCommission(id: string, paymentRef?: string): Promise<void> {
+  await apiClient.patch(`/creators/commissions/${id}/pay`, { paymentRef });
+}
+
 /** French message for the API errors a form can run into. */
 export function apiErrorMessage(err: unknown, duplicateMessage = 'Cette valeur est déjà utilisée.'): string {
   if (!axios.isAxiosError(err) || !err.response) return 'Serveur injoignable. Réessayez.';
@@ -199,10 +313,14 @@ export function apiErrorMessage(err: unknown, duplicateMessage = 'Cette valeur e
   if (error === 'ALREADY_EXISTS') return duplicateMessage;
   if (message === 'Employee already has a device assigned') return 'Cet employé a déjà un appareil.';
   if (error === 'CONFLICT') return 'Déjà fait. Rechargez la page.';
+  if (error === 'SERVICE_UNAVAILABLE') return 'Service momentanément indisponible. Réessayez.';
+  if (error === 'INVALID_MIME_TYPE') return 'Format non accepté. Utilisez MP4, MOV, JPG, PNG ou WebP.';
+  if (error === 'FILE_TOO_LARGE') return 'Fichier trop volumineux.';
+  if (error === 'NOT_FOUND') return 'Introuvable.';
   if (error === 'VALIDATION_ERROR') {
     const labels: Record<string, string> = {
       phone: 'téléphone', email: 'email', password: 'mot de passe', hireDate: "date d'embauche",
-      firstName: 'prénom', lastName: 'nom', employeeNumber: 'matricule', imei: 'IMEI (15 chiffres)', amount: 'montant', salary: 'salaire',
+      firstName: 'prénom', lastName: 'nom', employeeNumber: 'matricule', imei: 'IMEI (15 chiffres)', amount: 'montant', salary: 'salaire', commissionRate: 'taux de commission (0 à 100)',
       endDate: 'date de fin (après le début)',
     };
     return `Champ invalide : ${Object.keys(details ?? {}).map((k) => labels[k] ?? k).join(', ')}`;

@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma, ContentStatus } from '@field-ops/db';
-import { createLogger, isInternalRequest } from '@field-ops/shared';
+import { createLogger, isInternalRequest, ERROR_CODES } from '@field-ops/shared';
 
 const logger = createLogger('content-guard:review');
 export const reviewRouter: Router = Router();
@@ -27,9 +27,17 @@ reviewRouter.patch('/:id', async (req: Request, res: Response) => {
     const body = reviewSchema.parse(req.body);
     const submissionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-    const submission = await prisma.contentSubmission.findUnique({ where: { id: submissionId } });
+    const submission = await prisma.contentSubmission.findUnique({
+      where: { id: submissionId },
+      include: { _count: { select: { commissions: true } } },
+    });
     if (!submission) {
-      res.status(404).json({ error: 'Submission not found' });
+      res.status(404).json({ error: ERROR_CODES.NOT_FOUND });
+      return;
+    }
+
+    if (submission._count.commissions > 0 && body.status !== submission.status) {
+      res.status(409).json({ error: ERROR_CODES.CONFLICT, message: 'Already counted in a commission' });
       return;
     }
 
@@ -46,7 +54,7 @@ reviewRouter.patch('/:id', async (req: Request, res: Response) => {
     });
 
     logger.info('Content reviewed', { id: submissionId, status: body.status, by: body.reviewedBy });
-    res.json({ success: true, data: updated });
+    res.json({ success: true, data: { id: updated.id, status: updated.status } });
   } catch (err) {
     logger.error('Review failed', { error: err instanceof Error ? err.message : String(err) });
     res.status(500).json({ error: 'Review failed' });

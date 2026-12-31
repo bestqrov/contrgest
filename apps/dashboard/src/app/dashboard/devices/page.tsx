@@ -6,7 +6,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { createDevice, fetchDevices, updateDevice, type Device } from '@/lib/api';
 import { Field, FormDialog, inputClass } from '@/components/form-dialog';
-import { EmployeeSelect } from '@/components/employee-select';
+import { EmployeeSelect } from '@/components/person-select';
 import {
   Badge, DataTable, FilterSelect, Messages, PageHeader, Pagination, PrimaryButton, SearchInput,
   rowButtonClass, usePagedList,

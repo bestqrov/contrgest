@@ -5,7 +5,7 @@ import { Banknote, Plus } from 'lucide-react';
 import { createSale, fetchSales, fetchSalesSummary, markSalePaid, type Sale } from '@/lib/api';
 import { formatDate, formatMoney, todayInput } from '@/lib/format';
 import { Field, FormDialog, inputClass } from '@/components/form-dialog';
-import { EmployeeSelect } from '@/components/employee-select';
+import { EmployeeSelect } from '@/components/person-select';
 import {
   Badge, DataTable, FilterSelect, Messages, PageHeader, Pagination, PrimaryButton, SearchInput,
   rowButtonClass, usePagedList,
