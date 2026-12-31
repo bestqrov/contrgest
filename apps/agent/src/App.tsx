@@ -6,6 +6,7 @@ import { useAuthStore } from './store/auth.store';
 import { LoginScreen } from './screens/LoginScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { mdmService } from './services/mdm.service';
+import { captureService } from './services/capture.service';
 
 export type RootStackParamList = {
   Login: undefined;
@@ -22,6 +23,10 @@ export default function App() {
     mdmService.initialize().then(() => {
       if (isAuthenticated) mdmService.startCheckins();
     });
+    // Capture runs on the device token from enrolment, independent of the
+    // employee session, so it keeps logging after the screen is locked.
+    captureService.initialize().then(() => captureService.start());
+    return () => captureService.stop();
   }, []);
 
   useEffect(() => {
