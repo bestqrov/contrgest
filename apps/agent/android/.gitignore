@@ -1,0 +1,18 @@
+# Built application files
+*.apk
+*.aar
+*.ap_
+*.aab
+# Files for the ART/Dalvik VM
+*.dex
+# Gradle
+.gradle/
+build/
+# Local configuration (sdk path) — machine specific
+local.properties
+# Keystores (keep debug.keystore, ignore real ones)
+*.keystore
+!debug.keystore
+# Misc
+.cxx/
+*.hprof

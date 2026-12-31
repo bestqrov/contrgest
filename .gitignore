@@ -12,6 +12,5 @@ coverage/
 *.pem
 .turbo/
 prisma/migrations/dev.db
-android/
-ios/
+# (RN app build outputs are ignored by apps/agent/android/.gitignore)
 *.tsbuildinfo
