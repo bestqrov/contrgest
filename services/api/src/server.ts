@@ -24,6 +24,7 @@ import { messageRouter } from './routes/message.routes';
 import { contentRouter } from './routes/content.routes';
 import { creatorRouter } from './routes/creator.routes';
 import { deviceCaptureRouter } from './routes/device-capture.routes';
+import { mdmRouter } from './routes/mdm.routes';
 import { rateLimiter } from './middleware/rate-limit.middleware';
 import { initSocketIO } from './socket';
 
@@ -65,6 +66,7 @@ app.use('/api/v1/messages', messageRouter);
 app.use('/api/v1/content', contentRouter);
 app.use('/api/v1/creators', creatorRouter);
 app.use('/api/v1/device-capture', deviceCaptureRouter);
+app.use('/api/v1/mdm', mdmRouter);
 
 app.use(errorHandler);
 

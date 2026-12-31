@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, Smartphone } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { createDevice, fetchDevices, updateDevice, type Device } from '@/lib/api';
 import { Field, FormDialog, inputClass } from '@/components/form-dialog';
+import { EnrollDialog } from '@/components/enroll-dialog';
 import { EmployeeSelect } from '@/components/person-select';
 import {
   Badge, DataTable, FilterSelect, Messages, PageHeader, Pagination, PrimaryButton, SearchInput,
@@ -32,6 +33,7 @@ export default function DevicesPage() {
   const list = usePagedList(fetchDevices);
   const [notice, setNotice] = useState('');
   const [dialog, setDialog] = useState<'create' | Device | null>(null);
+  const [enroll, setEnroll] = useState<Device | null>(null);
 
   const open = (next: 'create' | Device) => {
     setNotice('');
@@ -73,7 +75,8 @@ export default function DevicesPage() {
             <td>{d.batteryLevel === null ? '—' : `${d.batteryLevel} %`}</td>
             <td>{d.lastSeenAt ? formatDistanceToNow(new Date(d.lastSeenAt), { addSuffix: true, locale: fr }) : 'Jamais'}</td>
             <td>
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-2">
+                <button onClick={() => setEnroll(d)} className={rowButtonClass}><Smartphone className="w-3.5 h-3.5" /> Jumeler</button>
                 <button onClick={() => open(d)} className={rowButtonClass}><Pencil className="w-3.5 h-3.5" /> Modifier</button>
               </div>
             </td>
@@ -134,6 +137,7 @@ export default function DevicesPage() {
           <Field label="Employé"><EmployeeSelect current={dialog.employee} /></Field>
         </FormDialog>
       )}
+      {enroll && <EnrollDialog device={enroll} onClose={() => setEnroll(null)} />}
     </div>
   );
 }

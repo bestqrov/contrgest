@@ -27,6 +27,34 @@ const updateDeviceSchema = z.object({
   storageUsedMb: z.number().int().optional(),
 });
 
+// Admin mints a one-time enrolment token for a device; the dashboard shows it as a QR.
+deviceRouter.post('/:id/enrollment-token', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = getParam(req.params.id);
+    if (!id) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Device id required');
+    const device = await prisma.device.findUnique({ where: { id }, select: { id: true } });
+    if (!device) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Device not found');
+
+    const url = process.env.MDM_SERVICE_INTERNAL_URL || 'http://localhost:4005';
+    let upstream: Awaited<ReturnType<typeof fetch>>;
+    try {
+      upstream = await fetch(`${url}/enrollment/token`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-internal-secret': process.env.INTERNAL_SERVICE_SECRET ?? '' },
+        body: JSON.stringify({ deviceId: id }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      throw new AppError(502, ERROR_CODES.SERVICE_UNAVAILABLE, 'MDM service is unavailable');
+    }
+    const body = await upstream.json().catch(() => ({})) as { data?: unknown };
+    if (!upstream.ok) throw new AppError(502, ERROR_CODES.SERVICE_UNAVAILABLE, 'Could not generate enrollment token');
+    res.json({ success: true, data: body.data });
+  } catch (err) {
+    next(err);
+  }
+});
+
 deviceRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { skip, take, page, limit } = parsePagination(req.query);

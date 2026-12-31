@@ -115,6 +115,7 @@ services:
       API_RATE_LIMIT_WINDOW_MS: ${API_RATE_LIMIT_WINDOW_MS:-900000}
       API_RATE_LIMIT_MAX: ${API_RATE_LIMIT_MAX:-100}
       CONTENT_GUARD_INTERNAL_URL: http://content-guard:4002
+      MDM_SERVICE_INTERNAL_URL: http://mdm-service:4005
       CREATOR_MODULE_INTERNAL_URL: http://creator-module:4007
     ports:
       - '4000:4000'

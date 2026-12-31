@@ -2,7 +2,10 @@ import axios from 'axios';
 import DeviceInfo from 'react-native-device-info';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const MDM_URL = process.env.REACT_NATIVE_MDM_URL ?? 'https://api.yourcompany.ma';
+// Enrolment and check-in go through the public API gateway, which forwards
+// them to the mdm-service (not itself exposed to the internet).
+const API_BASE = process.env.REACT_NATIVE_API_URL ?? 'https://api.yourcompany.ma';
+const MDM_BASE = `${API_BASE}/api/v1/mdm`;
 const CHECKIN_INTERVAL_MS = 5 * 60_000; // 5 minutes
 
 interface MdmPolicy {
@@ -22,6 +25,10 @@ class MdmService {
     this.deviceToken = await AsyncStorage.getItem('@device_token');
   }
 
+  async isEnrolled(): Promise<boolean> {
+    return (await AsyncStorage.getItem('@device_token')) !== null;
+  }
+
   async enroll(enrollmentToken: string): Promise<void> {
     const imei = await DeviceInfo.getUniqueId();
     const serialNumber = await DeviceInfo.getSerialNumber();
@@ -29,7 +36,7 @@ class MdmService {
     const androidVersion = DeviceInfo.getSystemVersion();
     const appVersion = DeviceInfo.getVersion();
 
-    const response = await axios.post(`${MDM_URL}/enrollment/complete`, {
+    const response = await axios.post(`${MDM_BASE}/enrollment/complete`, {
       imei,
       serialNumber: serialNumber || `SN-${imei}`,
       model,
@@ -38,13 +45,14 @@ class MdmService {
       enrollmentToken,
     });
 
-    if (response.data.success) {
-      this.deviceId = response.data.data.deviceId;
-      this.deviceToken = response.data.data.deviceToken;
-      await AsyncStorage.setItem('@device_id', this.deviceId!);
-      await AsyncStorage.setItem('@device_token', this.deviceToken!);
-      await this.applyPolicy(response.data.data.policy);
+    if (!response.data?.success) {
+      throw new Error(response.data?.error ?? 'Jumelage refusé');
     }
+    this.deviceId = response.data.data.deviceId;
+    this.deviceToken = response.data.data.deviceToken;
+    await AsyncStorage.setItem('@device_id', this.deviceId!);
+    await AsyncStorage.setItem('@device_token', this.deviceToken!);
+    await this.applyPolicy(response.data.data.policy);
   }
 
   startCheckins(): void {
@@ -67,7 +75,7 @@ class MdmService {
       const appVersion = DeviceInfo.getVersion();
 
       const { data } = await axios.post(
-        `${MDM_URL}/devices/${this.deviceId}/checkin`,
+        `${MDM_BASE}/devices/${this.deviceId}/checkin`,
         {
           batteryLevel,
           storageUsedMb: Math.round((totalDiskCapacity - freeDiskStorage) / 1024 / 1024),

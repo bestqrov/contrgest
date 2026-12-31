@@ -29,7 +29,8 @@
     "@radix-ui/react-select": "^2.1.2",
     "@radix-ui/react-label": "^2.1.0",
     "@radix-ui/react-toast": "^1.2.2",
-    "zod": "^3.23.8"
+    "zod": "^3.23.8",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
@@ -40,6 +41,7 @@
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.47",
     "eslint": "^9.15.0",
-    "eslint-config-next": "^14.2.18"
+    "eslint-config-next": "^14.2.18",
+    "@types/qrcode": "^1.5.5"
   }
 }

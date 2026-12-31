@@ -153,6 +153,11 @@ export async function updateDevice(id: string, input: { status: string; employee
   await apiClient.patch(`/devices/${id}`, input);
 }
 
+export async function generateEnrollmentToken(deviceId: string): Promise<{ token: string; expiresInHours: number }> {
+  const { data } = await apiClient.post(`/devices/${deviceId}/enrollment-token`);
+  return data.data;
+}
+
 export interface Sale {
   id: string;
   saleNumber: string;

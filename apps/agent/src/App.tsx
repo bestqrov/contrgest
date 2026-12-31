@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'react-native';
 import { useAuthStore } from './store/auth.store';
 import { LoginScreen } from './screens/LoginScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { EnrollScreen } from './screens/EnrollScreen';
 import { mdmService } from './services/mdm.service';
 import { captureService } from './services/capture.service';
 
@@ -17,6 +18,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function App() {
   const { isAuthenticated, hydrate } = useAuthStore();
+  const [enrolled, setEnrolled] = useState<boolean | null>(null);
 
   useEffect(() => {
     hydrate();
@@ -25,6 +27,7 @@ export default function App() {
     });
     // Capture runs on the device token from enrolment, independent of the
     // employee session, so it keeps logging after the screen is locked.
+    mdmService.isEnrolled().then(setEnrolled);
     captureService.initialize().then(() => captureService.start());
     return () => captureService.stop();
   }, []);
@@ -33,6 +36,17 @@ export default function App() {
     if (isAuthenticated) mdmService.startCheckins();
     else mdmService.stopCheckins();
   }, [isAuthenticated]);
+
+  if (enrolled === null) return null;
+
+  if (!enrolled) {
+    return (
+      <NavigationContainer>
+        <StatusBar barStyle="light-content" backgroundColor="#0f172a" />
+        <EnrollScreen onEnrolled={() => { setEnrolled(true); mdmService.startCheckins(); }} />
+      </NavigationContainer>
+    );
+  }
 
   return (
     <NavigationContainer>
