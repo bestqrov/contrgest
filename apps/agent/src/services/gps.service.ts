@@ -6,9 +6,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BATCH_SIZE = 20;
 const BATCH_KEY = '@gps_batch';
+const MAX_PER_REQUEST = 500; // API limit
+const MAX_STORED = 10_000; // Android cannot read back a stored value over about 2 MB
 
 class GpsService {
+  private configured = false;
+  private queue: Promise<void> = Promise.resolve();
+
   async configure(): Promise<void> {
+    if (this.configured) return;
+    this.configured = true;
+
     await BackgroundGeolocation.ready({
       // Geolocation config
       desiredAccuracy: BackgroundGeolocation.DESIRED_ACCURACY_HIGH,
@@ -38,7 +46,7 @@ class GpsService {
     });
 
     BackgroundGeolocation.onLocation((location) => {
-      this.enqueuePoint(location);
+      void this.enqueuePoint(location);
     });
 
     BackgroundGeolocation.onMotionChange((event) => {
@@ -52,44 +60,62 @@ class GpsService {
 
   async stop(): Promise<void> {
     await BackgroundGeolocation.stop();
+    await this.flush();
   }
 
-  private async enqueuePoint(location: Location): Promise<void> {
-    const raw = await AsyncStorage.getItem(BATCH_KEY);
-    const batch: unknown[] = raw ? JSON.parse(raw) : [];
+  // One storage operation at a time, otherwise two points arriving together overwrite each other
+  private runExclusive(task: () => Promise<void>): Promise<void> {
+    this.queue = this.queue.then(task).catch((err) => console.warn('GPS queue error:', err));
+    return this.queue;
+  }
 
-    batch.push({
-      latitude: location.coords.latitude,
-      longitude: location.coords.longitude,
-      accuracy: location.coords.accuracy,
-      altitude: location.coords.altitude,
-      speed: location.coords.speed,
-      heading: location.coords.heading,
-      timestamp: new Date(location.timestamp).toISOString(),
+  private enqueuePoint(location: Location): Promise<void> {
+    return this.runExclusive(async () => {
+      const batch = await this.readBatch();
+
+      batch.push({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+        // The API rejects null
+        accuracy: location.coords.accuracy ?? undefined,
+        altitude: location.coords.altitude ?? undefined,
+        speed: location.coords.speed ?? undefined,
+        heading: location.coords.heading ?? undefined,
+        timestamp: new Date(location.timestamp).toISOString(),
+      });
+
+      // Saved before sending, so nothing is lost without a connection
+      await this.saveBatch(batch.slice(-MAX_STORED));
+
+      if (batch.length >= BATCH_SIZE) await this.sendStored();
     });
+  }
 
-    if (batch.length >= BATCH_SIZE) {
-      await this.flush(batch);
-    } else {
-      await AsyncStorage.setItem(BATCH_KEY, JSON.stringify(batch));
+  flush(): Promise<void> {
+    return this.runExclusive(() => this.sendStored());
+  }
+
+  private async sendStored(): Promise<void> {
+    let batch = await this.readBatch();
+
+    while (batch.length > 0) {
+      try {
+        await api.post('/gps/track', batch.slice(0, MAX_PER_REQUEST));
+      } catch {
+        return; // Points stay stored for the next attempt
+      }
+      batch = batch.slice(MAX_PER_REQUEST);
+      await this.saveBatch(batch);
     }
   }
 
-  async flush(batch?: unknown[]): Promise<void> {
-    let points = batch;
-    if (!points) {
-      const raw = await AsyncStorage.getItem(BATCH_KEY);
-      points = raw ? JSON.parse(raw) : [];
-    }
+  private async readBatch(): Promise<unknown[]> {
+    const raw = await AsyncStorage.getItem(BATCH_KEY);
+    return raw ? JSON.parse(raw) : [];
+  }
 
-    if (!points || points.length === 0) return;
-
-    try {
-      await api.post('/gps/track', points);
-      await AsyncStorage.removeItem(BATCH_KEY);
-    } catch {
-      // Keep batch for retry
-    }
+  private saveBatch(batch: unknown[]): Promise<void> {
+    return AsyncStorage.setItem(BATCH_KEY, JSON.stringify(batch));
   }
 }
 

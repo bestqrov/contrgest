@@ -18,7 +18,7 @@ export interface ArchiveResult {
   id: string;
   sha256Hash: string;
   storagePath: string;
-  sizeBytes: bigint;
+  sizeBytes: number;
   url: string;
 }
 
@@ -49,7 +49,7 @@ class StorageService {
         id: existing.id,
         sha256Hash: hash,
         storagePath: existing.storagePath,
-        sizeBytes: existing.sizeBytes,
+        sizeBytes: Number(existing.sizeBytes),
         url: `${process.env.EVIDENCE_VAULT_INTERNAL_URL ?? 'http://evidence-vault:4003'}/files/${existing.id}`,
       };
     }
@@ -93,7 +93,7 @@ class StorageService {
       id: record.id,
       sha256Hash: hash,
       storagePath: key,
-      sizeBytes: BigInt(buffer.length),
+      sizeBytes: buffer.length,
       url: uploadResult.url,
     };
   }

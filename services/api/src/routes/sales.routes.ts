@@ -33,8 +33,9 @@ salesRouter.get('/', async (req: Request, res: Response, next: NextFunction) => 
     const isAdmin = req.employee!.role === 'ADMIN';
 
     const where = {
-      ...(isAdmin ? {} : { employeeId: req.employee!.id }),
-      ...(req.query.employeeId ? { employeeId: req.query.employeeId as string } : {}),
+      ...(isAdmin
+        ? (req.query.employeeId ? { employeeId: req.query.employeeId as string } : {})
+        : { employeeId: req.employee!.id }),
       ...(req.query.isPaid !== undefined ? { isPaid: req.query.isPaid === 'true' } : {}),
     };
 

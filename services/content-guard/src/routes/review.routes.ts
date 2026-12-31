@@ -1,14 +1,14 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma, ContentStatus } from '@field-ops/db';
-import { createLogger } from '@field-ops/shared';
+import { createLogger, isInternalRequest } from '@field-ops/shared';
 
 const logger = createLogger('content-guard:review');
 export const reviewRouter: Router = Router();
 
 // Admin-only review endpoint — protected by internal secret
 reviewRouter.use((req: Request, res: Response, next) => {
-  if (req.headers['x-internal-secret'] !== process.env.INTERNAL_SERVICE_SECRET) {
+  if (!isInternalRequest(req)) {
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }

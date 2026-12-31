@@ -2,11 +2,20 @@ import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { prisma, ContentStatus } from '@field-ops/db';
-import { sha256Hex, createLogger } from '@field-ops/shared';
+import { sha256Hex, createLogger, isInternalRequest } from '@field-ops/shared';
 import axios from 'axios';
 
 const logger = createLogger('content-guard:submission');
 export const submissionRouter: Router = Router();
+
+// Checked before multer so strangers cannot fill the memory
+submissionRouter.use((req: Request, res: Response, next) => {
+  if (!isInternalRequest(req)) {
+    res.status(401).json({ success: false, error: 'Unauthorized' });
+    return;
+  }
+  next();
+});
 
 const MAX_MB = parseInt(process.env.MAX_CONTENT_FILE_SIZE_MB ?? '500', 10);
 const ALLOWED_MIMES = (process.env.ALLOWED_CONTENT_MIME_TYPES ?? 'video/mp4,image/jpeg,image/png,image/webp').split(',').map((s) => s.trim());
@@ -71,25 +80,27 @@ submissionRouter.post('/', upload.single('content'), async (req: Request, res: R
       },
     });
 
-    let fileUrl = 'local';
-    if (vaultUrl) {
-      try {
-        const formData = new FormData();
-        const blob = new Blob([req.file.buffer], { type: req.file.mimetype });
-        formData.append('file', blob, req.file.originalname);
-        formData.append('linkedType', 'content_submission');
-        formData.append('linkedId', submission.id);
+    let fileUrl: string;
+    try {
+      const formData = new FormData();
+      const blob = new Blob([req.file.buffer], { type: req.file.mimetype });
+      formData.append('linkedType', 'content_submission');
+      formData.append('linkedId', submission.id);
+      formData.append('file', blob, req.file.originalname);
 
-        const vaultResp = await axios.post(`${vaultUrl}/upload`, formData, {
-          headers: { 'x-internal-secret': process.env.INTERNAL_SERVICE_SECRET },
-          timeout: 120_000,
-          maxBodyLength: MAX_MB * 1024 * 1024,
-        });
+      const vaultResp = await axios.post(`${vaultUrl}/upload`, formData, {
+        headers: { 'x-internal-secret': process.env.INTERNAL_SERVICE_SECRET },
+        timeout: 120_000,
+        maxBodyLength: Infinity, // multer already limits the file size
+      });
 
-        fileUrl = vaultResp.data?.data?.storagePath ?? 'vault';
-      } catch (err) {
-        logger.warn('Vault archival failed, continuing', { error: err instanceof Error ? err.message : String(err) });
-      }
+      fileUrl = vaultResp.data.data.storagePath;
+    } catch (err) {
+      // Without the file there is nothing to review: drop the record and let the sender retry
+      logger.error('Vault archival failed', { error: err instanceof Error ? err.message : String(err) });
+      await prisma.contentSubmission.delete({ where: { id: submission.id } });
+      res.status(502).json({ success: false, error: 'File could not be stored, please retry' });
+      return;
     }
 
     await prisma.contentSubmission.update({
@@ -121,30 +132,15 @@ submissionRouter.post('/', upload.single('content'), async (req: Request, res: R
 });
 
 submissionRouter.get('/', async (req: Request, res: Response) => {
-  const secret = req.headers['x-internal-secret'];
-  if (secret !== process.env.INTERNAL_SERVICE_SECRET) {
-    const creatorId = Array.isArray(req.query.creatorId)
-      ? req.query.creatorId[0]
-      : req.query.creatorId;
-    if (!creatorId) {
-      res.status(400).json({ error: 'creatorId required' });
-      return;
-    }
-
-    const submissions = await prisma.contentSubmission.findMany({
-      where: { creatorId },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
-    res.json({ success: true, data: submissions });
-    return;
-  }
-
+  const creatorId = Array.isArray(req.query.creatorId) ? req.query.creatorId[0] : req.query.creatorId;
   const rawStatus = Array.isArray(req.query.status) ? req.query.status[0] : req.query.status;
   const parsedStatus = rawStatus ? contentStatusQuerySchema.safeParse(rawStatus) : null;
 
   const submissions = await prisma.contentSubmission.findMany({
-    where: parsedStatus?.success ? { status: parsedStatus.data } : {},
+    where: {
+      ...(typeof creatorId === 'string' ? { creatorId } : {}),
+      ...(parsedStatus?.success ? { status: parsedStatus.data } : {}),
+    },
     orderBy: { createdAt: 'desc' },
     take: 100,
     include: { creator: { select: { firstName: true, lastName: true } } },

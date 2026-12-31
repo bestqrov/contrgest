@@ -1,10 +1,19 @@
 import { Router, Request, Response, IRouter } from 'express';
 import multer from 'multer';
 import { storageService } from '../services/storage.service';
-import { createLogger } from '@field-ops/shared';
+import { createLogger, isInternalRequest } from '@field-ops/shared';
 
 const logger = createLogger('evidence-vault:upload');
 export const uploadRouter: IRouter = Router();
+
+// Checked before multer so strangers cannot fill the memory
+uploadRouter.use((req: Request, res: Response, next) => {
+  if (!isInternalRequest(req)) {
+    res.status(401).json({ success: false, error: 'Unauthorized' });
+    return;
+  }
+  next();
+});
 
 const MAX_MB = parseInt(process.env.EVIDENCE_MAX_FILE_SIZE_MB ?? '1024', 10);
 

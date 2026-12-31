@@ -1,14 +1,12 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { prisma, MarketingChannel } from '@field-ops/db';
-import { authenticateDevice, authenticate, requireRole } from '../middleware/auth.middleware';
+import { authenticateDevice, authenticate, requireAssignedDevice, requireRole } from '../middleware/auth.middleware';
 import { parsePagination, buildMeta, sha256Hex } from '@field-ops/shared';
 
 export const marketingMessageRouter: Router = Router();
 
 const logSchema = z.object({
-  deviceId: z.string(),
-  employeeId: z.string(),
   channel: z.nativeEnum(MarketingChannel),
   recipients: z.array(z.string()).min(1),
   content: z.string().min(1),
@@ -19,13 +17,14 @@ const logSchema = z.object({
 // Device → POST log a marketing message BEFORE sending
 marketingMessageRouter.post('/', authenticateDevice, async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const { deviceId, employeeId } = requireAssignedDevice(req);
     const body = logSchema.parse(req.body);
     const contentHash = sha256Hex(body.content);
 
     const record = await prisma.marketingMessage.create({
       data: {
-        deviceId: body.deviceId,
-        employeeId: body.employeeId,
+        deviceId,
+        employeeId,
         channel: body.channel,
         recipients: body.recipients,
         content: body.content,

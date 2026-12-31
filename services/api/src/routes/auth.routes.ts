@@ -27,7 +27,7 @@ authRouter.post('/login', async (req: Request, res: Response, next: NextFunction
 authRouter.post('/refresh', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const body = refreshSchema.parse(req.body);
-    const tokens = refreshAccessToken(body.refreshToken);
+    const tokens = await refreshAccessToken(body.refreshToken);
     res.json({ success: true, data: tokens });
   } catch (err) {
     next(err);

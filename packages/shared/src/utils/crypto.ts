@@ -4,6 +4,7 @@ import {
   randomBytes,
   createCipheriv,
   createDecipheriv,
+  timingSafeEqual,
 } from 'crypto';
 import { createReadStream } from 'fs';
 
@@ -41,6 +42,20 @@ export function verifyHmac(
     diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
   }
   return diff === 0;
+}
+
+// ─── Shared secrets ───────────────────────────────────────────────────────────
+
+/** Constant-time comparison. False when either side is missing, so an unset secret never matches. */
+export function secretMatches(provided: unknown, expected: string | undefined): boolean {
+  if (typeof provided !== 'string' || !provided || !expected) return false;
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(provided), digest(expected));
+}
+
+/** True when the request carries the secret shared between our own services. */
+export function isInternalRequest(req: { headers: Record<string, unknown> }): boolean {
+  return secretMatches(req.headers['x-internal-secret'], process.env.INTERNAL_SERVICE_SECRET);
 }
 
 // ─── AES-256-GCM ─────────────────────────────────────────────────────────────

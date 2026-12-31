@@ -206,9 +206,15 @@ employeeRouter.put('/:id/password', requireRole('ADMIN'), async (req: Request, r
   }
 });
 
-employeeRouter.get('/:id/stats', requireRole('ADMIN'), async (req: Request, res: Response, next: NextFunction) => {
+employeeRouter.get('/:id/stats', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = getParam(req.params.id as string | string[] | undefined);
+
+    // Non-admin can only view their own stats
+    if (req.employee!.role !== 'ADMIN' && req.employee!.id !== id) {
+      throw new AppError(403, ERROR_CODES.FORBIDDEN, 'Access denied');
+    }
+
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); // 30 days
 
     const [salesCount, salesTotal, messageCount, violationCount, lastTrack] = await Promise.all([

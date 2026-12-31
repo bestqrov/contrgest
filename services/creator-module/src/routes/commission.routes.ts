@@ -30,10 +30,6 @@ commissionRouter.get('/', async (req: Request, res: Response) => {
 });
 
 commissionRouter.post('/calculate', async (_req: Request, res: Response) => {
-  if (_req.headers['x-internal-secret'] !== process.env.INTERNAL_SERVICE_SECRET) {
-    res.status(401).json({ error: 'Unauthorized' });
-    return;
-  }
   commissionCalculator.calculateCurrentMonth().catch((e) =>
     logger.error('Manual calculation failed', { error: e.message }),
   );
@@ -41,11 +37,6 @@ commissionRouter.post('/calculate', async (_req: Request, res: Response) => {
 });
 
 commissionRouter.patch('/:id/pay', async (req: Request, res: Response) => {
-  if (req.headers['x-internal-secret'] !== process.env.INTERNAL_SERVICE_SECRET) {
-    res.status(401).json({ error: 'Unauthorized' });
-    return;
-  }
-
   const { paymentRef } = z.object({ paymentRef: z.string().optional() }).parse(req.body);
   const commissionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 

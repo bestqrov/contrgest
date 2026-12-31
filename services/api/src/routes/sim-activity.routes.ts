@@ -1,14 +1,12 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { prisma, SimActivityType } from '@field-ops/db';
-import { authenticateDevice, authenticate, requireRole } from '../middleware/auth.middleware';
+import { authenticateDevice, authenticate, requireAssignedDevice, requireRole } from '../middleware/auth.middleware';
 import { parsePagination, buildMeta } from '@field-ops/shared';
 
 export const simActivityRouter: Router = Router();
 
 const batchSchema = z.object({
-  deviceId: z.string(),
-  employeeId: z.string(),
   activities: z.array(z.object({
     simSlot: z.number().int().min(0).max(1),
     simNumber: z.string().optional(),
@@ -23,14 +21,15 @@ const batchSchema = z.object({
 // Device → POST batch SIM activity
 simActivityRouter.post('/batch', authenticateDevice, async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const { deviceId, employeeId } = requireAssignedDevice(req);
     const body = batchSchema.parse(req.body);
 
     const records = await prisma.$transaction(
       body.activities.map((a) =>
         prisma.simActivity.create({
           data: {
-            deviceId: body.deviceId,
-            employeeId: body.employeeId,
+            deviceId,
+            employeeId,
             simSlot: a.simSlot,
             simNumber: a.simNumber,
             activityType: a.activityType,

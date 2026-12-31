@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { prisma } from '@field-ops/db';
 import { AppError } from './error.middleware';
-import { ERROR_CODES } from '@field-ops/shared';
+import { ERROR_CODES, isInternalRequest, sha256Hex } from '@field-ops/shared';
 import type { JwtPayload } from '@field-ops/shared';
 
 declare global {
@@ -64,7 +64,7 @@ export async function authenticateDevice(req: Request, _res: Response, next: Nex
     }
 
     const device = await prisma.device.findFirst({
-      where: { deviceTokenHash: token },
+      where: { deviceTokenHash: sha256Hex(token) },
       select: { id: true, employeeId: true, status: true },
     });
 
@@ -83,9 +83,16 @@ export async function authenticateDevice(req: Request, _res: Response, next: Nex
   }
 }
 
+/** Device and employee of the authenticated device. Never trust the ids sent in the body. */
+export function requireAssignedDevice(req: Request): { deviceId: string; employeeId: string } {
+  if (!req.device?.employeeId) {
+    throw new AppError(400, ERROR_CODES.DEVICE_NOT_ENROLLED, 'Device is not assigned to an employee');
+  }
+  return { deviceId: req.device.id, employeeId: req.device.employeeId };
+}
+
 export function internalServiceAuth(req: Request, _res: Response, next: NextFunction): void {
-  const secret = req.headers['x-internal-secret'];
-  if (secret !== process.env.INTERNAL_SERVICE_SECRET) {
+  if (!isInternalRequest(req)) {
     throw new AppError(401, ERROR_CODES.UNAUTHORIZED, 'Invalid internal service secret');
   }
   next();

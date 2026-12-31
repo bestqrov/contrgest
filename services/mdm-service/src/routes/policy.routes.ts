@@ -1,14 +1,14 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma, Prisma } from '@field-ops/db';
-import { createLogger } from '@field-ops/shared';
+import { createLogger, isInternalRequest } from '@field-ops/shared';
 
 const logger = createLogger('mdm-service:policy');
 export const policyRouter: Router = Router();
 
 // Admin-only — secured by internal secret
 policyRouter.use((req: Request, res: Response, next) => {
-  if (req.headers['x-internal-secret'] !== process.env.INTERNAL_SERVICE_SECRET) {
+  if (!isInternalRequest(req)) {
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }

@@ -71,7 +71,7 @@ export function issueTokens(employeeId: string, employeeNumber: string, role: st
   };
 }
 
-export function refreshAccessToken(refreshToken: string): AuthTokens {
+export async function refreshAccessToken(refreshToken: string): Promise<AuthTokens> {
   let payload: jwt.JwtPayload;
   try {
     payload = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET!) as jwt.JwtPayload;
@@ -83,5 +83,19 @@ export function refreshAccessToken(refreshToken: string): AuthTokens {
     throw new AppError(401, ERROR_CODES.UNAUTHORIZED, 'Not a refresh token');
   }
 
-  return issueTokens(payload['employeeId'], payload['sub']!, payload['role']);
+  // Read the account again: it may have been suspended or changed role since the last login
+  const employee = await prisma.employee.findUnique({
+    where: { id: payload['employeeId'] },
+    select: { id: true, employeeNumber: true, role: true, status: true },
+  });
+
+  if (!employee) {
+    throw new AppError(401, ERROR_CODES.UNAUTHORIZED, 'Account no longer exists');
+  }
+
+  if (employee.status === EmployeeStatus.SUSPENDED || employee.status === EmployeeStatus.TERMINATED) {
+    throw new AppError(401, ERROR_CODES.EMPLOYEE_SUSPENDED, 'Account is suspended or terminated');
+  }
+
+  return issueTokens(employee.id, employee.employeeNumber, employee.role);
 }

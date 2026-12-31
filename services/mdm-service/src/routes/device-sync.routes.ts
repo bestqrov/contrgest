@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '@field-ops/db';
-import { createLogger } from '@field-ops/shared';
+import { createLogger, secretMatches, sha256Hex } from '@field-ops/shared';
 
 const logger = createLogger('mdm-service:device-sync');
 export const deviceSyncRouter: Router = Router();
@@ -19,7 +19,13 @@ deviceSyncRouter.post('/:deviceId/checkin', async (req: Request, res: Response) 
     };
 
     const device = await prisma.device.findUnique({ where: { id: deviceId } });
-    if (!device?.mdmEnrolled) {
+    const token = req.headers['x-device-token'];
+    if (typeof token !== 'string' || !secretMatches(sha256Hex(token), device?.deviceTokenHash ?? undefined)) {
+      res.status(401).json({ error: 'Invalid device token' });
+      return;
+    }
+
+    if (!device?.mdmEnrolled || device.status === 'STOLEN' || device.status === 'DECOMMISSIONED') {
       res.status(403).json({ error: 'Device not enrolled' });
       return;
     }

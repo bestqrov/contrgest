@@ -1,12 +1,15 @@
-import { prisma, AlertType, AlertSeverity, AlertStatus } from '@field-ops/db';
-import { speedBetweenPointsKmh, createLogger } from '@field-ops/shared';
+import { prisma, type GpsTrack, AlertType, AlertSeverity, AlertStatus } from '@field-ops/db';
+import { haversineDistanceKm, createLogger } from '@field-ops/shared';
 import axios from 'axios';
 
 const logger = createLogger('gps-engine:anomaly-detector');
 const SPEED_THRESHOLD = parseFloat(process.env.GPS_ANOMALY_SPEED_THRESHOLD_KMH ?? '150');
+const LOOKBACK_MS = 24 * 60 * 60_000; // first check after a restart
 
 class AnomalyDetector {
-  private lastChecked = new Map<string, Date>();
+  // Timestamp of the last good point per employee. Phones send points in batches, often late,
+  // so progress follows the points themselves and not the clock.
+  private lastGoodPoint = new Map<string, Date>();
 
   async runCheck(): Promise<void> {
     const employees = await prisma.employee.findMany({
@@ -18,28 +21,19 @@ class AnomalyDetector {
   }
 
   private async checkEmployee(employeeId: string): Promise<void> {
-    const since = this.lastChecked.get(employeeId) ?? new Date(Date.now() - 2 * 60_000);
-    this.lastChecked.set(employeeId, new Date());
+    const now = new Date();
+    const since = this.lastGoodPoint.get(employeeId) ?? new Date(now.getTime() - LOOKBACK_MS);
 
     const tracks = await prisma.gpsTrack.findMany({
-      where: { employeeId, timestamp: { gte: since }, isAnomaly: false },
+      where: { employeeId, timestamp: { gte: since, lte: now }, isAnomaly: false },
       orderBy: { timestamp: 'asc' },
     });
 
-    if (tracks.length < 2) return;
+    if (tracks.length === 0) return;
 
-    for (let i = 1; i < tracks.length; i++) {
-      const prev = tracks[i - 1];
-      const curr = tracks[i];
-
-      const speed = speedBetweenPointsKmh(
-        Number(prev.latitude),
-        Number(prev.longitude),
-        prev.timestamp,
-        Number(curr.latitude),
-        Number(curr.longitude),
-        curr.timestamp,
-      );
+    let prev = tracks[0];
+    for (const curr of tracks.slice(1)) {
+      const speed = this.minimumSpeedKmh(prev, curr);
 
       if (speed > SPEED_THRESHOLD) {
         logger.warn('Speed anomaly detected', { employeeId, speed, threshold: SPEED_THRESHOLD });
@@ -53,8 +47,25 @@ class AnomalyDetector {
         });
 
         await this.createAlert(employeeId, speed, curr.id);
+      } else {
+        prev = curr;
       }
     }
+
+    this.lastGoodPoint.set(employeeId, prev.timestamp);
+  }
+
+  // Slowest speed that explains the move once GPS accuracy is taken into account,
+  // so jitter between two close points is not reported
+  private minimumSpeedKmh(a: GpsTrack, b: GpsTrack): number {
+    const hours = (b.timestamp.getTime() - a.timestamp.getTime()) / 3_600_000;
+    if (hours <= 0) return 0;
+
+    const distanceKm = haversineDistanceKm(
+      Number(a.latitude), Number(a.longitude), Number(b.latitude), Number(b.longitude),
+    );
+    const errorKm = ((a.accuracy ?? 0) + (b.accuracy ?? 0)) / 1000;
+    return Math.max(0, distanceKm - errorKm) / hours;
   }
 
   private async createAlert(employeeId: string, speed: number, trackId: string): Promise<void> {

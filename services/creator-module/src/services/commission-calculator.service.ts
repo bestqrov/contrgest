@@ -4,11 +4,19 @@ import { createLogger } from '@field-ops/shared';
 const logger = createLogger('creator-module:commission-calculator');
 
 class CommissionCalculator {
-  async calculateCurrentMonth(): Promise<void> {
+  private running: Promise<void> | null = null;
+
+  // The schedule and the manual trigger share one run, so a month is never calculated twice
+  calculateCurrentMonth(): Promise<void> {
+    this.running ??= this.calculate().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async calculate(): Promise<void> {
     const now = new Date();
     const period = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
 
     logger.info('Calculating commissions', { period });
 
@@ -21,12 +29,14 @@ class CommissionCalculator {
       });
       if (existing) continue;
 
-      // Count approved submissions this month
+      // Every approved submission that no commission covers yet. Content approved after
+      // this month's calculation is picked up by the next one.
       const approvedSubmissions = await prisma.contentSubmission.findMany({
         where: {
           creatorId: creator.id,
           status: 'APPROVED',
-          reviewedAt: { gte: monthStart, lte: monthEnd },
+          reviewedAt: { lte: now },
+          commissions: { none: {} },
         },
         select: { id: true, viewCount: true, likeCount: true, shareCount: true },
       });
@@ -48,7 +58,7 @@ class CommissionCalculator {
 
       const totalAmount = baseAmount * (rate / 100) + bonusAmount;
 
-      await prisma.commission.create({
+      const createCommission = prisma.commission.create({
         data: {
           creatorId: creator.id,
           period,
@@ -68,11 +78,12 @@ class CommissionCalculator {
         },
       });
 
-      // Update creator total earnings
-      await prisma.creator.update({
+      const addEarnings = prisma.creator.update({
         where: { id: creator.id },
         data: { totalEarnings: { increment: totalAmount } },
       });
+
+      await prisma.$transaction([createCommission, addEarnings]);
 
       logger.info('Commission calculated', {
         creatorId: creator.id,

@@ -1,13 +1,12 @@
 import { Router, Request, Response, IRouter } from 'express';
 import { prisma } from '@field-ops/db';
-import { getPresignedUrl, EVIDENCE_BUCKET } from '@field-ops/shared';
+import { getPresignedUrl, isInternalRequest, EVIDENCE_BUCKET } from '@field-ops/shared';
 
 export const serveRouter: IRouter = Router();
 
 // Returns a short-lived presigned MinIO URL for the file
 serveRouter.get('/:id', async (req: Request, res: Response) => {
-  const secret = req.headers['x-internal-secret'] ?? req.query.token;
-  if (secret !== process.env.INTERNAL_SERVICE_SECRET) {
+  if (!isInternalRequest(req)) {
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }

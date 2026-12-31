@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '@field-ops/db';
-import { generateToken, createLogger } from '@field-ops/shared';
+import { generateToken, sha256Hex, isInternalRequest, createLogger } from '@field-ops/shared';
 import Redis from 'ioredis';
 
 const logger = createLogger('mdm-service:enrollment');
@@ -36,7 +36,7 @@ const enrollSchema = z.object({
 
 // Generate enrollment token for a device (admin-triggered)
 enrollmentRouter.post('/token', async (req: Request, res: Response) => {
-  if (req.headers['x-internal-secret'] !== process.env.INTERNAL_SERVICE_SECRET) {
+  if (!isInternalRequest(req)) {
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }
@@ -80,10 +80,14 @@ enrollmentRouter.post('/complete', async (req: Request, res: Response) => {
 
     const activePolicy = await prisma.mdmPolicy.findFirst({ where: { isActive: true } });
 
+    // Shown to the device once; only the hash is stored
+    const deviceToken = generateToken(32);
+
     await prisma.device.update({
       where: { id: deviceId },
       data: {
         mdmEnrolled: true,
+        deviceTokenHash: sha256Hex(deviceToken),
         mdmEnrolledAt: new Date(),
         mdmProfileId: activePolicy?.id,
         androidVersion: body.androidVersion,
@@ -99,6 +103,7 @@ enrollmentRouter.post('/complete', async (req: Request, res: Response) => {
       success: true,
       data: {
         deviceId,
+        deviceToken,
         policy: activePolicy?.policyJson ?? {},
         policyVersion: activePolicy?.version ?? 0,
       },

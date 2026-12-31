@@ -1,13 +1,13 @@
 import { Router, Request, Response } from 'express';
 import { notifier } from '../services/notifier.service';
-import { createLogger } from '@field-ops/shared';
+import { createLogger, isInternalRequest } from '@field-ops/shared';
 import { prisma } from '@field-ops/db';
 
 const logger = createLogger('alert-engine:internal');
 export const internalRouter: Router = Router();
 
 internalRouter.use((req: Request, res: Response, next) => {
-  if (req.headers['x-internal-secret'] !== process.env.INTERNAL_SERVICE_SECRET) {
+  if (!isInternalRequest(req)) {
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }

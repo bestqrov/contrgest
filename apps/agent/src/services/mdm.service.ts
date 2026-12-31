@@ -14,10 +14,12 @@ interface MdmPolicy {
 
 class MdmService {
   private deviceId: string | null = null;
+  private deviceToken: string | null = null;
   private checkinTimer?: ReturnType<typeof setInterval>;
 
   async initialize(): Promise<void> {
     this.deviceId = await AsyncStorage.getItem('@device_id');
+    this.deviceToken = await AsyncStorage.getItem('@device_token');
   }
 
   async enroll(enrollmentToken: string): Promise<void> {
@@ -38,7 +40,9 @@ class MdmService {
 
     if (response.data.success) {
       this.deviceId = response.data.data.deviceId;
+      this.deviceToken = response.data.data.deviceToken;
       await AsyncStorage.setItem('@device_id', this.deviceId!);
+      await AsyncStorage.setItem('@device_token', this.deviceToken!);
       await this.applyPolicy(response.data.data.policy);
     }
   }
@@ -53,7 +57,7 @@ class MdmService {
   }
 
   private async checkin(): Promise<void> {
-    if (!this.deviceId) return;
+    if (!this.deviceId || !this.deviceToken) return;
 
     try {
       const batteryLevel = Math.round(await DeviceInfo.getBatteryLevel() * 100);
@@ -71,6 +75,7 @@ class MdmService {
           appVersion,
           policyVersion,
         },
+        { headers: { 'x-device-token': this.deviceToken } },
       );
 
       if (data.data.needsPolicyUpdate) {

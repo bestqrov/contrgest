@@ -1,14 +1,12 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { prisma } from '@field-ops/db';
-import { authenticateDevice, authenticate, requireRole } from '../middleware/auth.middleware';
+import { authenticateDevice, authenticate, requireAssignedDevice, requireRole } from '../middleware/auth.middleware';
 import { parsePagination, buildMeta } from '@field-ops/shared';
 
 export const appActivityRouter: Router = Router();
 
 const batchSchema = z.object({
-  deviceId: z.string(),
-  employeeId: z.string(),
   activities: z.array(z.object({
     packageName: z.string(),
     appLabel: z.string().optional(),
@@ -29,14 +27,15 @@ const SUSPICIOUS_PACKAGES = [
 // Device → POST batch app usage
 appActivityRouter.post('/batch', authenticateDevice, async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const { deviceId, employeeId } = requireAssignedDevice(req);
     const body = batchSchema.parse(req.body);
 
     const records = await prisma.$transaction(
       body.activities.map((a) =>
         prisma.appActivity.create({
           data: {
-            deviceId: body.deviceId,
-            employeeId: body.employeeId,
+            deviceId,
+            employeeId,
             packageName: a.packageName,
             appLabel: a.appLabel,
             startedAt: new Date(a.startedAt),

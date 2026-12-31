@@ -1,12 +1,12 @@
 import { Router, Request, Response, IRouter } from 'express';
 import { storageService } from '../services/storage.service';
-import { createLogger } from '@field-ops/shared';
+import { createLogger, isInternalRequest } from '@field-ops/shared';
 
 const logger = createLogger('evidence-vault:internal');
 export const internalRouter: IRouter = Router();
 
 internalRouter.use((req: Request, res: Response, next) => {
-  if (req.headers['x-internal-secret'] !== process.env.INTERNAL_SERVICE_SECRET) {
+  if (!isInternalRequest(req)) {
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }

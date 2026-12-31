@@ -94,6 +94,18 @@ node scripts/with-env.mjs pnpm --filter @field-ops/db exec prisma migrate resolv
 
 أكمل يدويا بيانات WhatsApp و SMTP والدومين عند الحاجة.
 
+### ربط WhatsApp
+
+خدمة `whatsapp-logger` ترفض أي رسالة بدون `WHATSAPP_WEBHOOK_SECRET`. في إعدادات webhook الخاصة بـ Evolution API أضف الـ header التالي:
+
+```
+Authorization: Bearer <WHATSAPP_WEBHOOK_SECRET>
+```
+
+### الخدمات الداخلية
+
+خدمات `creator-module` و `content-guard` و `evidence-vault` لا تقبل إلا الطلبات التي تحمل `x-internal-secret` (قيمة `INTERNAL_SERVICE_SECRET`).
+
 ## 📋 الأوامر المتاحة
 
 ```bash

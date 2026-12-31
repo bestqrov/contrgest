@@ -1,22 +1,31 @@
 import { Router, Request, Response, IRouter } from 'express';
-import { verifyHmac, sha256Hex, createLogger } from '@field-ops/shared';
+import { verifyHmac, secretMatches, sha256Hex, createLogger } from '@field-ops/shared';
 import { prisma } from '@field-ops/db';
 import { waEventsQueue } from '../queues';
 
 const logger = createLogger('whatsapp-logger:webhook');
 export const webhookRouter: IRouter = Router();
 
-webhookRouter.post('/evolution', async (req: Request, res: Response) => {
-  const signature = req.headers['x-webhook-signature'] as string | undefined;
-  const secret = process.env.WHATSAPP_WEBHOOK_SECRET!;
+// Accepts "Authorization: Bearer <secret>" (a fixed header Evolution API can send)
+// or an HMAC of the raw body in x-webhook-signature
+function isAuthentic(req: Request): boolean {
+  const secret = process.env.WHATSAPP_WEBHOOK_SECRET;
+  if (!secret) return false;
 
-  if (signature && secret) {
-    const body = JSON.stringify(req.body);
-    if (!verifyHmac(body, secret, signature)) {
-      logger.warn('Invalid webhook signature rejected');
-      res.status(401).json({ error: 'Invalid signature' });
-      return;
-    }
+  const signature = req.headers['x-webhook-signature'];
+  if (typeof signature === 'string') {
+    const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
+    return rawBody !== undefined && verifyHmac(rawBody.toString('utf8'), secret, signature);
+  }
+
+  return secretMatches(req.headers.authorization, `Bearer ${secret}`);
+}
+
+webhookRouter.post('/evolution', async (req: Request, res: Response) => {
+  if (!isAuthentic(req)) {
+    logger.warn('Unauthenticated webhook rejected');
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
   }
 
   // Must ACK Evolution API in <200ms
