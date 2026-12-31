@@ -52,7 +52,7 @@ pnpm install
 # 2. إنشاء .env و .env.local بمفاتيح جديدة (لا يستبدل الملفات الموجودة)
 pnpm env:setup
 
-# 3. تشغيل PostgreSQL و Redis و MinIO
+# 3. تشغيل PostgreSQL و Redis وتخزين الملفات
 pnpm infra:up
 
 # 4. إنشاء الجداول والبيانات التجريبية
@@ -82,7 +82,7 @@ node scripts/with-env.mjs pnpm --filter @field-ops/db exec prisma migrate resolv
 
 - Dashboard: http://localhost:3000
 - API: http://localhost:4000
-- MinIO: http://localhost:9000
+- تخزين الملفات (VersityGW، متوافق مع S3): http://localhost:9000
 - Prisma Studio: http://localhost:5555
 
 ## 🔐 متغيرات البيئة

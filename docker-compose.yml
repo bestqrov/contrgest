@@ -69,46 +69,38 @@ services:
     ports:
       - '6379:6379'
 
-  # ── MinIO Object Storage ────────────────────────────────────
-  minio:
-    image: minio/minio:latest
-    container_name: fieldops-minio
-    <<: *service-defaults
-    command: server /data --console-address ":9001"
+  # ── File Storage (S3 compatible) ────────────────────────────
+  # Files are kept as normal files in the storage_data volume, one folder per bucket
+  storage:
+    image: versity/versitygw:v1.12.0
+    container_name: fieldops-storage
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      fieldops-internal:
+        # MINIO_ENDPOINT points to http://minio:9000
+        aliases:
+          - minio
+    entrypoint:
+      - /bin/sh
+      - -c
+      - mkdir -p "/data/$$EVIDENCE_BUCKET" "/data/$$APK_BUCKET" && exec versitygw posix /data
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+      ROOT_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      ROOT_SECRET_KEY: ${MINIO_SECRET_KEY}
+      EVIDENCE_BUCKET: ${MINIO_EVIDENCE_BUCKET:-fieldops-evidence}
+      APK_BUCKET: ${MINIO_APK_BUCKET:-fieldops-apk}
+      VGW_PORT: ':9000'
+      VGW_HEALTH: /health
     volumes:
-      - minio_data:/data
+      - storage_data:/data
     ports:
       - '9000:9000'
-      - '9001:9001'
     healthcheck:
-      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:9000/health']
       interval: 10s
       timeout: 5s
       retries: 5
-
-  createbuckets:
-    image: minio/mc:latest
-    container_name: fieldops-createbuckets
-    networks:
-      - fieldops-internal
-    depends_on:
-      minio:
-        condition: service_healthy
-    restart: 'no'
-    environment:
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
-    entrypoint: >
-      /bin/sh -c "
-      /usr/bin/mc alias set local http://minio:9000 $${MINIO_ACCESS_KEY} $${MINIO_SECRET_KEY} &&
-      /usr/bin/mc mb --ignore-existing local/fieldops-evidence &&
-      /usr/bin/mc mb --ignore-existing local/fieldops-apk &&
-      /usr/bin/mc anonymous set public local/fieldops-apk &&
-      echo 'Buckets ready' && exit 0
-      "
 
   # ── DB Migrations (runs once, exits) ───────────────────────
   db-migrate:
@@ -360,7 +352,7 @@ volumes:
     driver: local
   redis_data:
     driver: local
-  minio_data:
+  storage_data:
     driver: local
   evidence_data:
     driver: local

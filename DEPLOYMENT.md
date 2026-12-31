@@ -139,8 +139,8 @@ docker-compose -f docker-compose.coolify.yml up -d
 # قاعدة البيانات
 docker exec fieldops-postgres pg_dump -U fieldops fieldops_db > backup.sql
 
-# MinIO (الملفات)
-docker exec fieldops-minio mc cp -r /data backup/
+# الملفات (tar يحفظ أيضاً معلومات كل ملف المخزنة في xattrs)
+docker run --rm --volumes-from fieldops-storage -v "$PWD:/backup" alpine sh -c "apk add -q tar && tar --xattrs --xattrs-include='*' -czf /backup/files.tar.gz -C /data ."
 ```
 
 ---

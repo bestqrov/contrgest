@@ -9,7 +9,7 @@
   "packageManager": "pnpm@9.15.9",
   "scripts": {
     "env:setup": "node scripts/setup-env.mjs",
-    "infra:up": "docker compose up -d postgres redis minio createbuckets",
+    "infra:up": "docker compose up -d --wait postgres redis storage",
     "dev": "node scripts/with-env.mjs turbo run dev --env-mode=loose",
     "build": "turbo run build",
     "start": "turbo run start",
