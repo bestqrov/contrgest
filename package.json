@@ -3,22 +3,24 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": ">=20.0.0",
+    "node": ">=20.12.0",
     "pnpm": ">=9.0.0"
   },
   "packageManager": "pnpm@9.15.9",
   "scripts": {
-    "dev": "turbo run dev",
+    "env:setup": "node scripts/setup-env.mjs",
+    "infra:up": "docker compose up -d postgres redis minio createbuckets",
+    "dev": "node scripts/with-env.mjs turbo run dev --env-mode=loose",
     "build": "turbo run build",
     "start": "turbo run start",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "db:generate": "pnpm --filter @field-ops/db generate",
-    "db:migrate": "pnpm --filter @field-ops/db migrate:dev",
-    "db:migrate:prod": "pnpm --filter @field-ops/db migrate:deploy",
-    "db:seed": "pnpm --filter @field-ops/db seed",
-    "db:studio": "pnpm --filter @field-ops/db studio"
+    "db:migrate": "node scripts/with-env.mjs pnpm --filter @field-ops/db migrate:dev",
+    "db:migrate:prod": "node scripts/with-env.mjs pnpm --filter @field-ops/db migrate:deploy",
+    "db:seed": "node scripts/with-env.mjs pnpm --filter @field-ops/db seed",
+    "db:studio": "node scripts/with-env.mjs pnpm --filter @field-ops/db studio"
   },
   "devDependencies": {
     "turbo": "^2.3.3",

@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { prisma, EmployeeRole, EmployeeStatus } from '@field-ops/db';
+import { prisma, EmployeeRole, EmployeeStatus, hashPassword, isValidPassword } from '@field-ops/db';
 import { authenticate, requireRole } from '../middleware/auth.middleware';
 import { AppError } from '../middleware/error.middleware';
 import { parsePagination, buildMeta, ERROR_CODES } from '@field-ops/shared';
@@ -28,6 +28,10 @@ const createEmployeeSchema = z.object({
 const updateEmployeeSchema = createEmployeeSchema.partial().extend({
   status: z.nativeEnum(EmployeeStatus).optional(),
   terminationDate: z.string().datetime().optional(),
+});
+
+const setPasswordSchema = z.object({
+  password: z.string().refine(isValidPassword, 'Password must be 8 characters minimum, 72 bytes maximum'),
 });
 
 employeeRouter.get('/', requireRole('ADMIN'), async (req: Request, res: Response, next: NextFunction) => {
@@ -164,6 +168,39 @@ employeeRouter.patch('/:id', requireRole('ADMIN'), async (req: Request, res: Res
     });
 
     res.json({ success: true, data: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+employeeRouter.put('/:id/password', requireRole('ADMIN'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { password } = setPasswordSchema.parse(req.body);
+    const employeeId = getParam(req.params.id as string | string[] | undefined);
+
+    const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true } });
+    if (!employee) {
+      throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Employee not found');
+    }
+
+    const passwordHash = await hashPassword(password);
+    await prisma.employeeCredential.upsert({
+      where: { employeeId: employee.id },
+      update: { passwordHash },
+      create: { employeeId: employee.id, passwordHash },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        actorId: req.employee!.id,
+        actorType: 'EMPLOYEE',
+        action: 'UPDATE',
+        resource: 'EmployeeCredential',
+        resourceId: employee.id,
+      },
+    });
+
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }

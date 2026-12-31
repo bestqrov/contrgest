@@ -1,4 +1,5 @@
 import { prisma } from './client';
+import { hashPassword, isValidPassword } from './password';
 import {
   EmployeeRole,
   EmployeeStatus,
@@ -25,6 +26,17 @@ async function main() {
       zone: 'ALL',
     },
   });
+
+  const credential = await prisma.employeeCredential.findUnique({ where: { employeeId: admin.id } });
+  if (!credential) {
+    const password = process.env.ADMIN_PASSWORD ?? '';
+    if (!isValidPassword(password)) {
+      throw new Error('Set ADMIN_PASSWORD (8 characters minimum, 72 bytes maximum) before seeding');
+    }
+    await prisma.employeeCredential.create({
+      data: { employeeId: admin.id, passwordHash: await hashPassword(password) },
+    });
+  }
 
   // ── Vendeurs ───────────────────────────────────────────────────────────────
   const vendeurs = [

@@ -1,12 +1,12 @@
 import jwt from 'jsonwebtoken';
-import { prisma, EmployeeStatus } from '@field-ops/db';
+import { prisma, EmployeeStatus, verifyPassword } from '@field-ops/db';
 import { AppError } from '../middleware/error.middleware';
 import { ERROR_CODES } from '@field-ops/shared';
 import type { AuthTokens } from '@field-ops/shared';
 
 export async function loginWithPhone(
   phone: string,
-  _password: string,
+  password: string,
 ): Promise<AuthTokens & { employee: { id: string; role: string; firstName: string; lastName: string } }> {
   const employee = await prisma.employee.findUnique({
     where: { phone },
@@ -17,12 +17,13 @@ export async function loginWithPhone(
       lastName: true,
       role: true,
       status: true,
-      // password hash would be stored in a separate auth table in prod
-      // for now using a simple field approach — extend with proper auth table
+      credential: { select: { passwordHash: true } },
     },
   });
 
-  if (!employee) {
+  const passwordOk = await verifyPassword(password, employee?.credential?.passwordHash);
+
+  if (!employee || !passwordOk) {
     throw new AppError(401, ERROR_CODES.INVALID_CREDENTIALS, 'Invalid credentials');
   }
 
@@ -30,8 +31,6 @@ export async function loginWithPhone(
     throw new AppError(403, ERROR_CODES.EMPLOYEE_SUSPENDED, 'Account is suspended or terminated');
   }
 
-  // In production: compare against hashed password in auth table
-  // Placeholder: require ADMIN role to use this endpoint or device token auth
   const tokens = issueTokens(employee.id, employee.employeeNumber, employee.role);
 
   return {

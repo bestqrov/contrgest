@@ -36,25 +36,46 @@ packages/
 ## 🚀 التشغيل السريع
 
 ### المتطلبات
-- Node.js >= 20.0.0
-- pnpm >= 9.0.0
-- Docker & Docker Compose
+- Node.js >= 20.12
+- pnpm 9 (`npm install -g pnpm@9`)
+- Docker Desktop (على Windows يحتاج WSL 2)
+- Git
 
 ### الخطوات
 
+نفس الأوامر على Windows (PowerShell) و macOS و Linux:
+
 ```bash
-# 1. التثبيت
+# 1. تثبيت المكتبات
 pnpm install
 
-# 2. شغّل الخدمات
-docker-compose up -d
+# 2. إنشاء .env و .env.local بمفاتيح جديدة (لا يستبدل الملفات الموجودة)
+pnpm env:setup
 
-# 3. إعداد قاعدة البيانات
-pnpm db:migrate
+# 3. تشغيل PostgreSQL و Redis و MinIO
+pnpm infra:up
+
+# 4. إنشاء الجداول والبيانات التجريبية
+pnpm db:migrate:prod
 pnpm db:seed
 
-# 4. شغّل التطبيق
+# 5. تشغيل لوحة التحكم وجميع الخدمات
 pnpm dev
+```
+
+### الدخول الأول
+
+- الهاتف: `+212600000001`
+- كلمة السر: قيمة `ADMIN_PASSWORD` في ملف `.env.local`
+
+الموظف لا يستطيع الدخول حتى يحدد له المدير كلمة سر عبر `PUT /api/v1/employees/:id/password`.
+
+### قاعدة بيانات موجودة من قبل
+
+إذا كانت الجداول موجودة بدون سجل migrations، خذ نسخة احتياطية، وتأكد أن الجداول مطابقة، ثم نفّذ مرة واحدة قبل `pnpm db:migrate:prod`:
+
+```bash
+node scripts/with-env.mjs pnpm --filter @field-ops/db exec prisma migrate resolve --applied 20260601000000_init
 ```
 
 ## 🌐 الروابط
@@ -66,11 +87,12 @@ pnpm dev
 
 ## 🔐 متغيرات البيئة
 
-انسخ `.env.example` إلى `.env` وأكمل البيانات:
+ينشئها الأمر `pnpm env:setup`:
 
-```bash
-cp .env.example .env
-```
+- `.env` تستعمله حاويات Docker
+- `.env.local` تستعمله أوامر `pnpm dev` و `pnpm db:*`
+
+أكمل يدويا بيانات WhatsApp و SMTP والدومين عند الحاجة.
 
 ## 📋 الأوامر المتاحة
 
