@@ -7,5 +7,6 @@ export * from './utils/haversine';
 export * from './utils/crypto';
 export * from './utils/logger';
 export * from './utils/pagination';
+export * from './utils/phone';
 export * from './utils/minio';
 export * from './utils/redis-pubsub';

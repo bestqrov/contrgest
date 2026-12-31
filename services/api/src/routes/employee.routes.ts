@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma, EmployeeRole, EmployeeStatus, hashPassword, isValidPassword } from '@field-ops/db';
 import { authenticate, requireRole } from '../middleware/auth.middleware';
 import { AppError } from '../middleware/error.middleware';
-import { parsePagination, buildMeta, ERROR_CODES } from '@field-ops/shared';
+import { parsePagination, buildMeta, normalizePhone, phoneToWhatsappJid, ERROR_CODES } from '@field-ops/shared';
 
 export const employeeRouter: Router = Router();
 employeeRouter.use(authenticate);
@@ -11,11 +11,13 @@ employeeRouter.use(authenticate);
 const getParam = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
+const phoneSchema = z.string().transform(normalizePhone).pipe(z.string().regex(/^\+\d{10,15}$/, 'Invalid phone number'));
+
 const createEmployeeSchema = z.object({
   employeeNumber: z.string().min(1),
   firstName: z.string().min(1),
   lastName: z.string().min(1),
-  phone: z.string().min(10),
+  phone: phoneSchema,
   whatsappJid: z.string().optional(),
   email: z.string().email().optional(),
   role: z.nativeEnum(EmployeeRole),
@@ -26,6 +28,8 @@ const createEmployeeSchema = z.object({
 });
 
 const updateEmployeeSchema = createEmployeeSchema.partial().extend({
+  email: z.string().email().nullable().optional(),
+  zone: z.string().nullable().optional(),
   status: z.nativeEnum(EmployeeStatus).optional(),
   terminationDate: z.string().datetime().optional(),
 });
@@ -62,14 +66,17 @@ employeeRouter.get('/', requireRole('ADMIN'), async (req: Request, res: Response
         skip,
         take,
         orderBy: { createdAt: 'desc' },
-        include: { device: { select: { id: true, model: true, status: true, lastSeenAt: true } } },
+        include: {
+          device: { select: { id: true, model: true, status: true, lastSeenAt: true } },
+          credential: { select: { employeeId: true } },
+        },
       }),
       prisma.employee.count({ where }),
     ]);
 
     res.json({
       success: true,
-      data: employees,
+      data: employees.map(({ credential, ...employee }) => ({ ...employee, hasPassword: credential !== null })),
       meta: buildMeta(total, page, limit),
     });
   } catch (err) {
@@ -116,7 +123,11 @@ employeeRouter.post('/', requireRole('ADMIN'), async (req: Request, res: Respons
     }
 
     const employee = await prisma.employee.create({
-      data: { ...body, hireDate: new Date(body.hireDate) },
+      data: {
+        ...body,
+        whatsappJid: body.whatsappJid ?? phoneToWhatsappJid(body.phone),
+        hireDate: new Date(body.hireDate),
+      },
     });
 
     await prisma.auditLog.create({
@@ -146,7 +157,18 @@ employeeRouter.patch('/:id', requireRole('ADMIN'), async (req: Request, res: Res
       throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Employee not found');
     }
 
+    if (
+      existing.id === req.employee!.id &&
+      ((body.role && body.role !== existing.role) || (body.status && body.status !== existing.status))
+    ) {
+      throw new AppError(400, ERROR_CODES.FORBIDDEN, 'You cannot change your own role or status');
+    }
+
     const data: Record<string, unknown> = { ...body };
+    // The WhatsApp id follows the phone unless it was set by hand
+    if (body.phone && !body.whatsappJid && existing.whatsappJid === phoneToWhatsappJid(existing.phone)) {
+      data.whatsappJid = phoneToWhatsappJid(body.phone);
+    }
     if (body.hireDate) data.hireDate = new Date(body.hireDate);
     if (body.terminationDate) data.terminationDate = new Date(body.terminationDate);
 

@@ -1,15 +1,15 @@
 import jwt from 'jsonwebtoken';
 import { prisma, EmployeeStatus, verifyPassword } from '@field-ops/db';
 import { AppError } from '../middleware/error.middleware';
-import { ERROR_CODES } from '@field-ops/shared';
+import { ERROR_CODES, normalizePhone } from '@field-ops/shared';
 import type { AuthTokens } from '@field-ops/shared';
 
 export async function loginWithPhone(
   phone: string,
   password: string,
 ): Promise<AuthTokens & { employee: { id: string; role: string; firstName: string; lastName: string } }> {
-  const employee = await prisma.employee.findUnique({
-    where: { phone },
+  const employee = await prisma.employee.findFirst({
+    where: { phone: { in: [phone, normalizePhone(phone)] } },
     select: {
       id: true,
       employeeNumber: true,

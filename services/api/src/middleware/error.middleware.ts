@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { createLogger } from '@field-ops/shared';
 import { ERROR_CODES } from '@field-ops/shared';
 import { ZodError } from 'zod';
+import { Prisma } from '@field-ops/db';
 
 const logger = createLogger('api:error');
 
@@ -47,6 +48,16 @@ export function errorHandler(
       error: ERROR_CODES.VALIDATION_ERROR,
       message: 'Validation failed',
       details: err.flatten().fieldErrors,
+    });
+    return;
+  }
+
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+    res.status(409).json({
+      success: false,
+      error: ERROR_CODES.ALREADY_EXISTS,
+      message: 'This value is already used',
+      details: { fields: err.meta?.target },
     });
     return;
   }

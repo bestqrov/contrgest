@@ -14,3 +14,4 @@ coverage/
 prisma/migrations/dev.db
 android/
 ios/
+*.tsbuildinfo
